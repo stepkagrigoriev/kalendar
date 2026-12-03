@@ -32,6 +32,87 @@ function showAuth() {
     $('#user').hidden = true;
 }
 
+const rules = {
+    username: (value) => value.trim().length === 0 ? 'Укажите имя пользователя.'
+        : value.trim().length > 50 ? `Слишком длинное: ${value.trim().length} из 50 символов.`
+        : /\s/.test(value.trim()) ? 'Без пробелов.' : '',
+    password: (value) => value.length < 8 ? `Минимум 8 символов, сейчас ${value.length}.`
+        : value.length > 128 ? `Слишком длинный: ${value.length} из 128 символов.` : '',
+    name: (value) => value.trim().length === 0 ? 'Укажите название списка.'
+        : value.trim().length > 100 ? `Слишком длинное: ${value.trim().length} из 100 символов.` : '',
+    title: (value) => value.trim().length === 0 ? 'Укажите название задачи.'
+        : value.trim().length > 200 ? `Слишком длинное: ${value.trim().length} из 200 символов.` : '',
+    description: (value) => value.length > 5000 ? `Слишком длинное: ${value.length} из 5000 символов.` : '',
+    tags: (value) => {
+        const tags = value.split(',').map((tag) => tag.trim()).filter(Boolean);
+        if (tags.length > 20) return `Слишком много тегов: ${tags.length} из 20.`;
+        const long = tags.find((tag) => tag.length > 50);
+        return long ? `Тег «${long.slice(0, 20)}…» длиннее 50 символов.` : '';
+    }
+};
+
+const hints = {
+    username: 'До 50 символов без пробелов',
+    password: 'От 8 до 128 символов',
+    name: 'От 1 до 100 символов, без повторов',
+    title: 'От 1 до 200 символов',
+    description: 'До 5000 символов',
+    tags: 'До 20 тегов по 50 символов, через запятую',
+    reminder: 'Сработает, пока задача открыта',
+    recurrence: 'Нужен срок, интервал от 1 до 365, для недель - хотя бы один день'
+};
+
+function hint(form, field, message) {
+    const target = form.querySelector(`[data-for="${field}"]`) ?? form.querySelector('[data-for=body]');
+    target.textContent = message || hints[field] || '';
+    target.classList.toggle('error', Boolean(message));
+    form.elements[field]?.classList.toggle('invalid', Boolean(message));
+}
+
+function validate(form) {
+    let valid = true;
+    for (const element of form.querySelectorAll('[data-for]')) {
+        const field = element.dataset.for;
+        const input = form.elements[field];
+        const message = field === 'recurrence' ? recurrenceRule(form) : rules[field] && input ? rules[field](input.value) : '';
+        hint(form, field, message);
+        if (message) valid = false;
+    }
+    return valid;
+}
+
+function recurrenceRule(form) {
+    if (!form.repeat.checked) return '';
+    const interval = Number(form.interval.value);
+    if (!form.dueAt.value) return 'Для повторения укажите срок задачи.';
+    if (!Number.isInteger(interval) || interval < 1 || interval > 365) return 'Интервал — целое число от 1 до 365.';
+    if (form.frequency.value === 'weekly' && !form.querySelector('[name=daysOfWeek]:checked')) return 'Выберите хотя бы один день недели.';
+    if (form.endAt.value && new Date(form.endAt.value) < new Date(form.dueAt.value)) return 'Окончание не раньше срока задачи.';
+    return '';
+}
+
+function showErrors(form, exception) {
+    validate(form);
+    const entries = Object.entries(exception.errors);
+    if (entries.length === 0) hint(form, 'body', exception.message);
+    for (const [field, messages] of entries) hint(form, field, messages.join(' '));
+}
+
+function resetHints(form) {
+    for (const element of form.querySelectorAll('[data-for]')) hint(form, element.dataset.for, '');
+}
+
+function liveValidation(form) {
+    form.addEventListener('input', (event) => {
+        const field = event.target.name;
+        if (rules[field]) hint(form, field, rules[field](event.target.value));
+        if (form.repeat) hint(form, 'recurrence', recurrenceRule(form));
+        hint(form, 'body', '');
+    });
+    resetHints(form);
+}
+
+
 async function showApp() {
     const me = await api('GET', '/api/users/me');
     $('#username').textContent = me.username;
@@ -87,7 +168,7 @@ function editList(list) {
     form.name.value = list?.name ?? '';
     form.color.value = list?.color ?? '#3366cc';
     $('#delete-list').hidden = !list;
-    $('#list-error').textContent = '';
+    resetHints(form);
 }
 
 function renderLists() {
@@ -121,13 +202,14 @@ async function submitList(action) {
         editList(null);
         await render();
     } catch (exception) {
-        $('#list-error').textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
+        showErrors($('#list-form'), exception);
     }
 }
 
 $('#list-form').addEventListener('submit', (event) => {
     event.preventDefault();
     const form = event.target;
+    if (!validate(form)) return;
     const body = { name: form.name.value.trim(), color: form.color.value };
     submitList(() => form.id.value ? api('PATCH', `/api/lists/${form.id.value}`, body) : api('POST', '/api/lists', body));
 });
@@ -183,14 +265,6 @@ function readForm(form) {
     };
 }
 
-function showErrors(form, exception) {
-    for (const error of form.querySelectorAll('.error')) error.textContent = '';
-    const entries = Object.entries(exception.errors);
-    if (entries.length === 0) form.querySelector('[data-for=body]').textContent = exception.message;
-    for (const [field, messages] of entries)
-        (form.querySelector(`[data-for="${field}"]`) ?? form.querySelector('[data-for=body]')).textContent = messages.join(' ');
-}
-
 function syncRecurrence(form) {
     $('#recurrence').hidden = !form.repeat.checked;
     $('#days-of-week').hidden = form.frequency.value !== 'weekly';
@@ -200,7 +274,7 @@ function openTask(task) {
     editing = task;
     const form = $('#task-form');
     form.reset();
-    for (const error of form.querySelectorAll('.error')) error.textContent = '';
+    resetHints(form);
     form.listId.replaceChildren(new Option('—', ''), ...lists.map((list) => new Option(list.name, list.id)));
     if (task) {
         form.title.value = task.title;
@@ -217,6 +291,7 @@ function openTask(task) {
         form.endAt.value = toLocalInput(task.recurrence?.endAt);
     }
     syncRecurrence(form);
+    resetHints(form);
     $('#toggle-status').hidden = $('#delete-task').hidden = !task;
     $('#toggle-status').textContent = task?.status === 'completed' ? 'Вернуть' : 'Выполнить';
     $('#task-dialog').showModal();
@@ -234,6 +309,7 @@ async function submitTask(action) {
 
 $('#task-form').addEventListener('submit', (event) => {
     event.preventDefault();
+    if (!validate(event.target)) return;
     const values = readForm(event.target);
     submitTask(async () => {
         if (!editing) return api('POST', '/api/tasks', values);
@@ -242,7 +318,10 @@ $('#task-form').addEventListener('submit', (event) => {
         if (Object.keys(changes).length > 0) await api('PATCH', `/api/tasks/${editing.id}`, changes);
     });
 });
-$('#task-form').addEventListener('change', (event) => syncRecurrence(event.currentTarget));
+$('#task-form').addEventListener('change', (event) => {
+    syncRecurrence(event.currentTarget);
+    hint(event.currentTarget, 'recurrence', recurrenceRule(event.currentTarget));
+});
 $('#toggle-status').addEventListener('click', () =>
     submitTask(() => api('POST', `/api/tasks/${editing.id}/${editing.status === 'completed' ? 'reopen' : 'complete'}`)));
 $('#delete-task').addEventListener('click', () => submitTask(() => api('DELETE', `/api/tasks/${editing.id}`)));
@@ -334,17 +413,17 @@ dropZone($('#undated'), null);
 $('#auth').addEventListener('submit', async (event) => {
     event.preventDefault();
     const form = event.target;
+    if (!validate(form)) return;
     const credentials = { username: form.username.value.trim(), password: form.password.value };
-    const error = $('#auth-error');
-    error.textContent = '';
     try {
         if (event.submitter.value === 'register') await api('POST', '/api/auth/register', credentials);
         const token = await api('POST', '/api/auth/login', credentials);
         localStorage.setItem('token', token.accessToken);
         form.reset();
+        resetHints(form);
         await showApp();
     } catch (exception) {
-        error.textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
+        showErrors(form, exception);
     }
 });
 
@@ -354,5 +433,8 @@ $('#logout').addEventListener('click', (event) => {
     showAuth();
 });
 
+liveValidation($('#auth'));
+liveValidation($('#list-form'));
+liveValidation($('#task-form'));
 if (localStorage.getItem('token')) showApp().catch(showAuth);
 else showAuth();

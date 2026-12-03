@@ -12,10 +12,11 @@
   <span id="user" hidden><span id="username"></span> · <a href="#" id="logout">выйти</a></span>
 </header>
 
-<form id="auth" hidden>
-  <p id="auth-error" class="error"></p>
-  <label>Имя пользователя <input name="username" required maxlength="50" autocomplete="username"></label>
-  <label>Пароль <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label>
+<form id="auth" novalidate hidden>
+  
+  <label>Имя пользователя <input name="username" autocomplete="username"> <small data-for="username"></small></label>
+  <label>Пароль <input name="password" type="password" autocomplete="current-password"> <small data-for="password"></small></label>
+  <p class="error" data-for="body"></p>
   <p><button value="login">Войти</button> <button value="register">Зарегистрироваться</button></p>
 </form>
 
@@ -23,13 +24,13 @@
   <aside>
     <h3>Списки</h3>
     <ul id="lists"></ul>
-    <form id="list-form">
+    <form id="list-form" novalidate>
       <input name="id" type="hidden">
-      <input name="name" required maxlength="100" placeholder="название">
+      <input name="name" placeholder="название"> <small data-for="name"></small>
       <input name="color" type="color" value="#3366cc">
       <button>ок</button>
       <button type="button" id="delete-list" hidden>удалить</button>
-      <small class="error" id="list-error"></small>
+      <small class="error" data-for="body"></small>
     </form>
     <h3>Без срока</h3>
     <ul id="undated"></ul>
@@ -51,24 +52,24 @@
 </main>
 
 <dialog id="task-dialog">
-  <form id="task-form">
-    <label>Название <input name="title" required maxlength="200"> <small class="error" data-for="title"></small></label>
-    <label>Описание <textarea name="description" rows="3" maxlength="5000"></textarea> <small class="error" data-for="description"></small></label>
+  <form id="task-form" novalidate>
+    <label>Название <input name="title"> <small data-for="title"></small></label>
+    <label>Описание <textarea name="description" rows="3"></textarea> <small data-for="description"></small></label>
     <label>Приоритет
       <select name="priority">
         <option value="low">низкий</option>
         <option value="medium" selected>средний</option>
         <option value="high">высокий</option>
       </select>
-      <small class="error" data-for="priority"></small>
+      <small data-for="priority"></small>
     </label>
-    <label>Срок <input name="dueAt" type="datetime-local"> <small class="error" data-for="dueAt"></small></label>
-    <label>Список <select name="listId"></select> <small class="error" data-for="listId"></small></label>
-    <label>Теги <input name="tags" placeholder="через запятую"> <small class="error" data-for="tags"></small></label>
-    <label>Напоминание <input name="reminderAt" type="datetime-local"> <small class="error" data-for="reminder"></small></label>
+    <label>Срок <input name="dueAt" type="datetime-local"> <small data-for="dueAt"></small></label>
+    <label>Список <select name="listId"></select> <small data-for="listId"></small></label>
+    <label>Теги <input name="tags" placeholder="через запятую"> <small data-for="tags"></small></label>
+    <label>Напоминание <input name="reminderAt" type="datetime-local"> <small data-for="reminder"></small></label>
     <label><input name="repeat" type="checkbox"> Повторять</label>
     <div id="recurrence" hidden>
-      <label>Каждые <input name="interval" type="number" min="1" max="365" value="1">
+      <label>Каждые <input name="interval" type="number" value="1">
         <select name="frequency">
           <option value="daily">дн.</option>
           <option value="weekly">нед.</option>
@@ -85,7 +86,7 @@
         <label><input name="daysOfWeek" type="checkbox" value="sunday"> вс</label>
       </p>
       <label>До <input name="endAt" type="datetime-local"></label>
-      <small class="error" data-for="recurrence"></small>
+      <small data-for="recurrence"></small>
     </div>
     <p class="error" data-for="body"></p>
     <p>
