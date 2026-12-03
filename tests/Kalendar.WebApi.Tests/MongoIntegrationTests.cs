@@ -152,6 +152,10 @@ public sealed class MongoIntegrationTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.NotFound, (await second.PatchAsJsonAsync($"/api/tasks/{taskId}", new { title = "Чужая" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await second.DeleteAsync($"/api/tasks/{taskId}")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await first.PatchAsJsonAsync($"/api/tasks/{taskId}", new { description = "Новое" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await second.PostAsJsonAsync("/api/tasks", new { title = "Без срока" })).StatusCode);
+        var undated = await second.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/tasks?dueAt=none");
+        Assert.Equal(1, undated.GetProperty("total").GetInt32());
+        Assert.Equal(0, (await first.GetFromJsonAsync<System.Text.Json.JsonElement>("/api/tasks?dueAt=none")).GetProperty("total").GetInt32());
         foreach (var query in new[] { "sort=priority", "status=open&priority=high", $"listId={listId}", "tag=учёба", "q=.*%2B%3F()%5B%5D", "from=2026-11-08T00:00:00Z&to=2026-11-09T00:00:00Z" })
         {
             var response = await first.GetAsync($"/api/tasks?{query}");

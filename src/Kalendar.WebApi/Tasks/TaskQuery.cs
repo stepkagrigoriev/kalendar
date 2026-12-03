@@ -15,6 +15,11 @@ internal sealed record TaskQuery(FilterDefinition<TaskDocument> Filter, string S
         if (from.HasValue && to.HasValue && (to <= from || to.Value - from.Value > TimeSpan.FromDays(62))) throw new FormatException();
         if (from.HasValue) filter &= builder.Gte(x => x.DueAt, from.Value);
         if (to.HasValue) filter &= builder.Ne(x => x.DueAt, null) & builder.Lt(x => x.DueAt, to.Value);
+        if (query.TryGetValue("dueAt", out var dueAt))
+        {
+            if (dueAt != "none") throw new FormatException();
+            filter &= builder.Eq(x => x.DueAt, null);
+        }
         if (query.TryGetValue("status", out var status))
         {
             if (status.ToString() is not ("open" or "completed")) throw new FormatException();
