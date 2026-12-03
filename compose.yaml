@@ -140,6 +140,18 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+  frontend:
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: src/Kalendar.Frontend/Dockerfile
+    ports:
+      - "127.0.0.1:5000:80"
+    depends_on:
+      webapi:
+        condition: service_started
+      notification-service:
+        condition: service_started
 
 volumes:
   mongodb-data:
