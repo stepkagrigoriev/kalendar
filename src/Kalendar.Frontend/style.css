@@ -1,0 +1,30 @@
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 0 1em;
+    font: 14px/1.5 system-ui, sans-serif;
+    color: #000;
+    background: #fff;
+}
+
+a { color: #00c; }
+
+header {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+    padding: .5em 0;
+    border-bottom: 1px solid #ccc;
+}
+
+button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+    background: #fff;
+    border: 1px solid #ccc;
+    padding: .2em .5em;
+}
+
+button { cursor: pointer; }
+button:hover { background: #f4f4f4; }
