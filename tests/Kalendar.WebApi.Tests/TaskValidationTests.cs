@@ -66,6 +66,7 @@ public class TaskValidationTests
     [InlineData("status", "unknown")]
     [InlineData("priority", "unknown")]
     [InlineData("listId", "broken")]
+    [InlineData("dueAt", "broken")]
     [InlineData("from", "not-a-date")]
     [InlineData("overdue", "broken")]
     public void QueryRejectsInvalidParameters(string key, string value)
