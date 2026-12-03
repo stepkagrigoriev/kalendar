@@ -9,8 +9,94 @@
 <body>
 <header>
   <strong>kalendar</strong>
+  <span id="user" hidden><span id="username"></span> · <a href="#" id="logout">выйти</a></span>
 </header>
-<main></main>
+
+<form id="auth" hidden>
+  <p id="auth-error" class="error"></p>
+  <label>Имя пользователя <input name="username" required maxlength="50" autocomplete="username"></label>
+  <label>Пароль <input name="password" type="password" required minlength="8" maxlength="128" autocomplete="current-password"></label>
+  <p><button value="login">Войти</button> <button value="register">Зарегистрироваться</button></p>
+</form>
+
+<main id="app" hidden>
+  <aside>
+    <h3>Списки</h3>
+    <ul id="lists"></ul>
+    <form id="list-form">
+      <input name="id" type="hidden">
+      <input name="name" required maxlength="100" placeholder="название">
+      <input name="color" type="color" value="#3366cc">
+      <button>ок</button>
+      <button type="button" id="delete-list" hidden>удалить</button>
+      <small class="error" id="list-error"></small>
+    </form>
+    <h3>Без срока</h3>
+    <ul id="undated"></ul>
+  </aside>
+  <section>
+    <p id="month-nav">
+    <button id="prev">←</button>
+    <strong id="month-title"></strong>
+    <button id="next">→</button>
+    <button id="today">сегодня</button>
+    <button id="new-task">+ задача</button>
+    <span id="app-error" class="error"></span>
+  </p>
+  <table id="calendar">
+    <thead><tr><th>пн</th><th>вт</th><th>ср</th><th>чт</th><th>пт</th><th>сб</th><th>вс</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  </section>
+</main>
+
+<dialog id="task-dialog">
+  <form id="task-form">
+    <label>Название <input name="title" required maxlength="200"> <small class="error" data-for="title"></small></label>
+    <label>Описание <textarea name="description" rows="3" maxlength="5000"></textarea> <small class="error" data-for="description"></small></label>
+    <label>Приоритет
+      <select name="priority">
+        <option value="low">низкий</option>
+        <option value="medium" selected>средний</option>
+        <option value="high">высокий</option>
+      </select>
+      <small class="error" data-for="priority"></small>
+    </label>
+    <label>Срок <input name="dueAt" type="datetime-local"> <small class="error" data-for="dueAt"></small></label>
+    <label>Список <select name="listId"></select> <small class="error" data-for="listId"></small></label>
+    <label>Теги <input name="tags" placeholder="через запятую"> <small class="error" data-for="tags"></small></label>
+    <label>Напоминание <input name="reminderAt" type="datetime-local"> <small class="error" data-for="reminder"></small></label>
+    <label><input name="repeat" type="checkbox"> Повторять</label>
+    <div id="recurrence" hidden>
+      <label>Каждые <input name="interval" type="number" min="1" max="365" value="1">
+        <select name="frequency">
+          <option value="daily">дн.</option>
+          <option value="weekly">нед.</option>
+          <option value="monthly">мес.</option>
+        </select>
+      </label>
+      <p id="days-of-week" hidden>
+        <label><input name="daysOfWeek" type="checkbox" value="monday"> пн</label>
+        <label><input name="daysOfWeek" type="checkbox" value="tuesday"> вт</label>
+        <label><input name="daysOfWeek" type="checkbox" value="wednesday"> ср</label>
+        <label><input name="daysOfWeek" type="checkbox" value="thursday"> чт</label>
+        <label><input name="daysOfWeek" type="checkbox" value="friday"> пт</label>
+        <label><input name="daysOfWeek" type="checkbox" value="saturday"> сб</label>
+        <label><input name="daysOfWeek" type="checkbox" value="sunday"> вс</label>
+      </p>
+      <label>До <input name="endAt" type="datetime-local"></label>
+      <small class="error" data-for="recurrence"></small>
+    </div>
+    <p class="error" data-for="body"></p>
+    <p>
+      <button>Сохранить</button>
+      <button type="button" id="toggle-status"></button>
+      <button type="button" id="delete-task">Удалить</button>
+      <button type="button" id="cancel">Отмена</button>
+    </p>
+  </form>
+</dialog>
+
 <script src="/app.js"></script>
 </body>
 </html>

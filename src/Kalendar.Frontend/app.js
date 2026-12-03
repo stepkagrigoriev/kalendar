@@ -1,1 +1,358 @@
 'use strict';
+
+const $ = (selector) => document.querySelector(selector);
+
+class ApiError extends Error {
+    constructor(status, problem) {
+        super(problem?.title || `Ошибка ${status}`);
+        this.status = status;
+        this.errors = problem?.errors || {};
+    }
+}
+
+async function api(method, path, body) {
+    const headers = {};
+    const token = localStorage.getItem('token');
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    const response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (response.status === 401 && token) {
+        localStorage.removeItem('token');
+        showAuth();
+    }
+  if (response.status === 204)return null;
+    const payload = response.headers.get('Content-Type')?.includes('json') ? await response.json() : null;
+    if (!response.ok) throw new ApiError(response.status, payload);
+    return payload;
+}
+
+function showAuth() {
+    $('#auth').hidden = false;
+    $('#app').hidden = true;
+    $('#user').hidden = true;
+}
+
+async function showApp() {
+    const me = await api('GET', '/api/users/me');
+    $('#username').textContent = me.username;
+    $('#user').hidden = false;
+    $('#auth').hidden = true;
+    $('#app').hidden = false;
+    await render();
+}
+
+let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+
+function monthRange() {
+    const start = new Date(month);
+    start.setDate(1 - (start.getDay() + 6) % 7);
+    const end = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+    end.setDate(end.getDate() + (7 - (end.getDay() + 6) % 7) % 7);
+    return { start, end };
+}
+
+async function fetchAll(params) {
+    const items = [];
+    for (let offset = 0; ; offset += 100) {
+        const page = await api('GET', `/api/tasks?${new URLSearchParams({ ...params, limit: 100, offset })}`);
+        items.push(...page.items);
+        if (items.length >= page.total || page.items.length === 0) return items;
+    }
+}
+
+const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+
+function taskItem(task) {
+    const item = document.createElement('li');
+    item.dataset.id = task.id;
+    item.draggable = true;
+    item.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', task.id));
+    item.addEventListener('click', () => openTask(task));
+    item.className = task.status === 'completed' ? 'completed' : task.dueAt && new Date(task.dueAt) < new Date() ? 'overdue' : '';
+    const marker = task.priority === 'high' ? '! ' : task.priority === 'medium' ? '· ' : '';
+    const flags = (task.recurrence ? ' ~' : '') + (task.reminder?.at ? ' ⏰' : '');
+    item.textContent = marker + task.title + flags;
+    item.title = task.dueAt ? new Date(task.dueAt).toLocaleString() : '';
+    return item;
+}
+
+let tasksById = new Map();
+let lists = [];
+let editing = null;
+let selectedList = null;
+
+function editList(list) {
+    const form = $('#list-form');
+    form.id.value = list?.id ?? '';
+    form.name.value = list?.name ?? '';
+    form.color.value = list?.color ?? '#3366cc';
+    $('#delete-list').hidden = !list;
+    $('#list-error').textContent = '';
+}
+
+function renderLists() {
+    const items = lists.map((list) => {
+        const item = document.createElement('li');
+        if (list.id === selectedList) item.className = 'selected';
+        const swatch = document.createElement('span');
+        swatch.className = 'swatch';
+        swatch.style.background = list.color ?? '#ccc';
+        const name = document.createElement('a');
+        name.href = '#';
+        name.textContent = list.name;
+        name.addEventListener('click', (event) => {
+            event.preventDefault();
+            selectedList = selectedList === list.id ? null : list.id;
+            render();
+        });
+        const edit = document.createElement('a');
+        edit.href = '#';
+        edit.textContent = '✎';
+        edit.addEventListener('click', (event) => { event.preventDefault(); editList(list); });
+        item.append(swatch, ' ', name, ' ', edit);
+        return item;
+    });
+    $('#lists').replaceChildren(...items);
+}
+
+async function submitList(action) {
+    try {
+        await action();
+        editList(null);
+        await render();
+    } catch (exception) {
+        $('#list-error').textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
+    }
+}
+
+$('#list-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const body = { name: form.name.value.trim(), color: form.color.value };
+    submitList(() => form.id.value ? api('PATCH', `/api/lists/${form.id.value}`, body) : api('POST', '/api/lists', body));
+});
+$('#delete-list').addEventListener('click', () => {
+    const id = $('#list-form').id.value;
+    if (selectedList === id) selectedList = null;
+    submitList(() => api('DELETE', `/api/lists/${id}`));
+});
+
+function toLocalInput(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    const pad = (value) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+const toIso = (value) => value ? new Date(value).toISOString() : null;
+
+function snapshot(task) {
+    const recurrence = task.recurrence;
+    return {
+        title: task.title,
+        description: task.description,
+        priority: task.priority,
+        dueAt: toIso(task.dueAt),
+        listId: task.listId ?? null,
+        tags: task.tags,
+        reminder: task.reminder?.at ? { at: toIso(task.reminder.at) } : null,
+        recurrence: recurrence ? {
+            frequency: recurrence.frequency,
+            interval: recurrence.interval,
+            ...(recurrence.daysOfWeek ? { daysOfWeek: recurrence.daysOfWeek } : {}),
+            ...(recurrence.endAt ? { endAt: toIso(recurrence.endAt) } : {})
+        } : null
+    };
+}
+
+function readForm(form) {
+    return {
+        title: form.title.value.trim(),
+        description: form.description.value,
+        priority: form.priority.value,
+        dueAt: toIso(form.dueAt.value),
+        listId: form.listId.value || null,
+        tags: form.tags.value.split(',').map((tag) => tag.trim()).filter(Boolean),
+        reminder: form.reminderAt.value ? { at: toIso(form.reminderAt.value) } : null,
+        recurrence: form.repeat.checked ? {
+            frequency: form.frequency.value,
+            interval: Number(form.interval.value),
+            ...(form.frequency.value === 'weekly' ? { daysOfWeek: [...form.querySelectorAll('[name=daysOfWeek]:checked')].map((day) => day.value) } : {}),
+            ...(form.endAt.value ? { endAt: toIso(form.endAt.value) } : {})
+        } : null
+    };
+}
+
+function showErrors(form, exception) {
+    for (const error of form.querySelectorAll('.error')) error.textContent = '';
+    const entries = Object.entries(exception.errors);
+    if (entries.length === 0) form.querySelector('[data-for=body]').textContent = exception.message;
+    for (const [field, messages] of entries)
+        (form.querySelector(`[data-for="${field}"]`) ?? form.querySelector('[data-for=body]')).textContent = messages.join(' ');
+}
+
+function syncRecurrence(form) {
+    $('#recurrence').hidden = !form.repeat.checked;
+    $('#days-of-week').hidden = form.frequency.value !== 'weekly';
+}
+
+function openTask(task) {
+    editing = task;
+    const form = $('#task-form');
+    form.reset();
+    for (const error of form.querySelectorAll('.error')) error.textContent = '';
+    form.listId.replaceChildren(new Option('—', ''), ...lists.map((list) => new Option(list.name, list.id)));
+    if (task) {
+        form.title.value = task.title;
+        form.description.value = task.description;
+        form.priority.value = task.priority;
+        form.dueAt.value = toLocalInput(task.dueAt);
+        form.listId.value = task.listId ?? '';
+        form.tags.value = task.tags.join(', ');
+        form.reminderAt.value = toLocalInput(task.reminder?.at);
+        form.repeat.checked = Boolean(task.recurrence);
+        form.frequency.value = task.recurrence?.frequency ?? 'daily';
+        form.interval.value = task.recurrence?.interval ?? 1;
+        for (const day of form.querySelectorAll('[name=daysOfWeek]')) day.checked = task.recurrence?.daysOfWeek?.includes(day.value) ?? false;
+        form.endAt.value = toLocalInput(task.recurrence?.endAt);
+    }
+    syncRecurrence(form);
+    $('#toggle-status').hidden = $('#delete-task').hidden = !task;
+    $('#toggle-status').textContent = task?.status === 'completed' ? 'Вернуть' : 'Выполнить';
+    $('#task-dialog').showModal();
+}
+
+async function submitTask(action) {
+    try {
+        await action();
+        $('#task-dialog').close();
+        await render();
+    } catch (exception) {
+        showErrors($('#task-form'), exception);
+    }
+}
+
+$('#task-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const values = readForm(event.target);
+    submitTask(async () => {
+        if (!editing) return api('POST', '/api/tasks', values);
+        const before = snapshot(editing);
+        const changes = Object.fromEntries(Object.entries(values).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key])));
+        if (Object.keys(changes).length > 0) await api('PATCH', `/api/tasks/${editing.id}`, changes);
+    });
+});
+$('#task-form').addEventListener('change', (event) => syncRecurrence(event.currentTarget));
+$('#toggle-status').addEventListener('click', () =>
+    submitTask(() => api('POST', `/api/tasks/${editing.id}/${editing.status === 'completed' ? 'reopen' : 'complete'}`)));
+$('#delete-task').addEventListener('click', () => submitTask(() => api('DELETE', `/api/tasks/${editing.id}`)));
+$('#cancel').addEventListener('click', () => $('#task-dialog').close());
+$('#new-task').addEventListener('click', () => openTask(null));
+
+async function moveTask(id, day) {
+    const task = tasksById.get(id);
+    if (!task) return;
+    let dueAt = null;
+    if (day) {
+        dueAt = new Date(day);
+        if (task.dueAt) {
+            const previous = new Date(task.dueAt);
+            dueAt.setHours(previous.getHours(), previous.getMinutes(), previous.getSeconds(), 0);
+        } else dueAt.setHours(9, 0, 0, 0);
+        dueAt = dueAt.toISOString();
+    }
+    try {
+        await api('PATCH', `/api/tasks/${id}`, { dueAt });
+    } catch (exception) {
+        $('#app-error').textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
+    }
+    await render();
+}
+
+function dropZone(element, day) {
+    element.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        element.classList.add('drop');
+    });
+    element.addEventListener('dragleave', () => element.classList.remove('drop'));
+    element.addEventListener('drop', (event) => {
+        event.preventDefault();
+        element.classList.remove('drop');
+        moveTask(event.dataTransfer.getData('text/plain'), day);
+    });
+}
+
+async function render() {
+    const { start, end } = monthRange();
+    $('#month-title').textContent = month.toLocaleDateString('ru', { month: 'long', year: 'numeric' });
+    $('#app-error').textContent = '';
+    let tasks = [];
+    let undated = [];
+    const filters = selectedList ? { listId: selectedList } : {};
+    try {
+        [tasks, undated, lists] = await Promise.all([
+            fetchAll({ ...filters, from: start.toISOString(), to: end.toISOString(), sort: 'dueAt' }),
+            fetchAll({ ...filters, dueAt: 'none', sort: 'createdAt' }),
+            api('GET', '/api/lists')
+        ]);
+    } catch (exception) {
+        $('#app-error').textContent = exception.message;
+    }
+    renderLists();
+    tasksById = new Map([...tasks, ...undated].map((task) => [task.id, task]));
+    $('#undated').replaceChildren(...undated.map(taskItem));
+    const byDay = new Map();
+    for (const task of tasks) {
+        const key = dayKey(new Date(task.dueAt));
+        if (!byDay.has(key)) byDay.set(key, []);
+        byDay.get(key).push(task);
+    }
+    const body = $('#calendar tbody');
+    body.replaceChildren();
+    const today = dayKey(new Date());
+    for (let day = new Date(start); day < end; day.setDate(day.getDate() + 1)) {
+        if (day.getDay() === 1) body.appendChild(document.createElement('tr'));
+        const cell = document.createElement('td');
+        dropZone(cell, new Date(day));
+        if (day.getMonth() !== month.getMonth()) cell.className = 'other';
+        if (dayKey(day) === today) cell.classList.add('today');
+        const number = document.createElement('div');
+        number.className = 'day';
+        number.textContent = day.getDate();
+        const list = document.createElement('ul');
+        for (const task of byDay.get(dayKey(day)) || []) list.appendChild(taskItem(task));
+        cell.append(number, list);
+        body.lastChild.appendChild(cell);
+    }
+}
+
+$('#prev').addEventListener('click', () => { month = new Date(month.getFullYear(), month.getMonth() - 1, 1); render(); });
+$('#next').addEventListener('click', () => { month = new Date(month.getFullYear(), month.getMonth() + 1, 1); render(); });
+$('#today').addEventListener('click', () => { month = new Date(new Date().getFullYear(), new Date().getMonth(), 1); render(); });
+dropZone($('#undated'), null);
+
+$('#auth').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const credentials = { username: form.username.value.trim(), password: form.password.value };
+    const error = $('#auth-error');
+    error.textContent = '';
+    try {
+        if (event.submitter.value === 'register') await api('POST', '/api/auth/register', credentials);
+        const token = await api('POST', '/api/auth/login', credentials);
+        localStorage.setItem('token', token.accessToken);
+        form.reset();
+        await showApp();
+    } catch (exception) {
+        error.textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
+    }
+});
+
+$('#logout').addEventListener('click', (event) => {
+    event.preventDefault();
+    localStorage.removeItem('token');
+    showAuth();
+});
+
+if (localStorage.getItem('token')) showApp().catch(showAuth);
+else showAuth();
