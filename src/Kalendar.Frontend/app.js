@@ -20,7 +20,7 @@ async function api(method, path, body) {
         localStorage.removeItem('token');
         showAuth();
     }
-  if (response.status === 204)return null;
+    if (response.status === 204) return null;
     const payload = response.headers.get('Content-Type')?.includes('json') ? await response.json() : null;
     if (!response.ok) throw new ApiError(response.status, payload);
     return payload;
@@ -111,7 +111,6 @@ function liveValidation(form) {
     });
     resetHints(form);
 }
-
 
 async function showApp() {
     const me = await api('GET', '/api/users/me');
@@ -274,7 +273,7 @@ function openTask(task) {
     editing = task;
     const form = $('#task-form');
     form.reset();
-    resetHints(form);
+    $('#task-heading').textContent = task ? 'Задача' : 'Новая задача';
     form.listId.replaceChildren(new Option('—', ''), ...lists.map((list) => new Option(list.name, list.id)));
     if (task) {
         form.title.value = task.title;

@@ -1,70 +1,129 @@
-* { box-sizing: border-box; }
-
-body {
-    margin: 0;
-    padding: 0 1em;
-    font: 14px/1.5 system-ui, sans-serif;
-    color: #000;
-    background: #fff;
+:root {
+    --text: #252525;
+    --bg: #fff;
+    --backdrop: #eee;
+    --muted: #777;
+    --link: #00f;
+    --link-hover: #6491ff;
+    --border: #ddd;
+    --input-border: #bbb;
+    --input-focus: #00f;
+    --error: #d00;
+    --btn-bg: linear-gradient(#f6f5f4, #edebe9);
+    --btn-border: #e9e9e9;
+    --btn-border-outset: #ccc;
+    --btn-hover-bg: linear-gradient(#f0f0f0, #d0cecc);
+    --btn-active-bg: linear-gradient(#d0cecc, #f0f0f0);
+    --nav-bg: #f8f8d9;
+    --nav-border: #dede89;
 }
 
-a { color: #00c; }
+* { box-sizing: border-box; }
+
+html {
+    font: 14px/160% Lato, sans-serif;
+    color: var(--text);
+    background: var(--backdrop);
+}
+
+body { margin: 0; }
+
+a { color: var(--link); text-decoration: none; }
+a:hover { color: var(--link-hover); }
+
+.page {
+    max-width: 76rem;
+    margin: .5rem auto;
+    padding: 1rem 2rem 2rem;
+    background: var(--bg);
+    box-shadow: 0 0 6px rgba(0, 0, 0, .2);
+}
 
 header {
     display: flex;
-    align-items: center;
-    gap: 1em;
-    padding: .5em 0;
-    border-bottom: 1px solid #ccc;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-bottom: .2em;
+    margin-bottom: 1em;
+    border-bottom: 1px solid var(--text);
 }
 
-button, input, select, textarea {
+h1 { margin: 0; font-size: 1.7em; }
+h2 { margin: 0 0 .5em; font-size: 1.3em; }
+
+h3 {
+    margin: 1.2em 0 .3em;
+    padding-bottom: .1em;
+    font-size: 1em;
+    border-bottom: 1px solid var(--text);
+}
+
+input, select, textarea {
     font: inherit;
-    color: inherit;
-    background: #fff;
-    border: 1px solid #ccc;
-    padding: .2em .5em;
+    line-height: 100%;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--input-border);
+    border-radius: 3px;
+    padding: .5em;
 }
 
-button { cursor: pointer; }
-button:hover { background: #f4f4f4; }
+textarea { line-height: 130%; resize: vertical; }
 
-.error { color: #c00; }
+input:focus, select:focus, textarea:focus {
+    outline: 1px solid var(--input-focus);
+    box-shadow: 0 0 .2em var(--input-focus);
+}
+
+input.invalid, textarea.invalid { border-color: var(--error); }
+
+button {
+    font: inherit;
+    cursor: pointer;
+    padding: .4em 1em;
+    color: var(--text);
+    background: var(--btn-bg);
+    border: 1px outset var(--btn-border);
+    border-top-color: var(--btn-border-outset);
+    border-left-color: var(--btn-border-outset);
+    border-radius: 3px;
+}
+
+button:hover { background: var(--btn-hover-bg); }
+button:active { background: var(--btn-active-bg); border-style: inset; }
+
+label { display: block; margin-top: .6em; }
+label.inline { display: inline; margin-right: .5em; }
+
+[data-for] {
+    display: block;
+    min-height: 1.3em;
+    color: var(--muted);
+    font-size: .85em;
+}
+
+.error, [data-for].error { color: var(--error); }
+p[data-for] { margin: .5em 0 0; }
 
 #auth {
-    max-width: 20em;
-    margin: 2em auto;
-}
-
-#auth label {
-    display: block;
-    margin-bottom: .5em;
+    max-width: 22rem;
+    margin: 3em auto;
 }
 
 #auth input { width: 100%; }
-
-#month-nav {
-    display: flex;
-    align-items: center;
-    gap: .5em;
-}
+#auth p:last-child { margin: 1em 0 0; }
 
 #app {
     display: flex;
-    gap: 1em;
+    gap: 2rem;
     align-items: flex-start;
 }
 
 #app section { flex: 1; min-width: 0; }
 
 aside {
-    width: 14em;
+    width: 15rem;
     flex-shrink: 0;
-}
-
-aside h3 {
-    font-size: inherit;
-    margin: 1em 0 .3em;
 }
 
 aside ul {
@@ -73,43 +132,66 @@ aside ul {
     list-style: none;
 }
 
-aside li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+aside li {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
 #lists li.selected { font-weight: bold; }
+#lists:empty::before { content: 'списков пока нет'; color: var(--muted); }
 
 .swatch {
     display: inline-block;
     width: .8em;
     height: .8em;
-    border: 1px solid #ccc;
+    border: 1px solid var(--input-border);
     vertical-align: middle;
 }
 
 #list-form {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: .3em;
     margin-top: .5em;
 }
 
 #list-form input[name=name] { flex: 1; min-width: 0; }
-#list-form input[type=color] { width: 2em; padding: 0; }
+#list-form input[type=color] { width: 2.2em; height: 2.2em; padding: .15em; }
+#list-form [data-for] { width: 100%; }
 
 #undated {
-    min-height: 3em;
-    border: 1px dashed #ccc;
-    padding: .2em .3em;
+    min-height: 3.5em;
+    padding: .3em .4em;
+    border: 1px dashed var(--input-border);
+    border-radius: 3px;
 }
 
-#undated li { cursor: grab; }
-#undated li:hover { background: #eee; }
-#undated li.completed { color: #999; text-decoration: line-through; }
-#undated.drop { outline: 2px solid #000; outline-offset: -2px; }
+#undated:empty::before { content: 'перетащите задачу сюда, чтобы снять срок'; color: var(--muted); white-space: normal; }
+#undated li, #calendar li { padding: 0 .2em; border-radius: 2px; cursor: grab; }
+#undated li:hover, #calendar li:hover { background: var(--backdrop); }
+#undated li.completed, #calendar li.completed { color: #999; text-decoration: line-through; }
+#undated.drop, #calendar td.drop { outline: 2px solid var(--text); outline-offset: -2px; }
+
+#month-nav {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    margin: 0 0 1em;
+    padding: .5em .8em;
+    background: var(--nav-bg);
+    border: 1px solid var(--nav-border);
+    border-radius: 3px;
+}
 
 #month-title {
     min-width: 10em;
     text-align: center;
     text-transform: capitalize;
 }
+
+#new-task { margin-left: auto; }
 
 #calendar {
     width: 100%;
@@ -118,22 +200,23 @@ aside li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 #calendar th {
+    padding: .2em .4em;
     font-weight: normal;
-    color: #666;
+    color: var(--muted);
     text-align: left;
-    padding: 0 .3em;
 }
 
 #calendar td {
-    height: 6em;
+    height: 6.5em;
+    padding: .3em .4em;
     vertical-align: top;
-    border: 1px solid #ccc;
-    padding: .2em .3em;
+    border: 1px solid var(--border);
 }
 
-#calendar td.other { background: #f7f7f7; color: #999; }
-#calendar td.today .day { font-weight: bold; }
-#calendar td.drop { outline: 2px solid #000; outline-offset: -2px; }
+#calendar td.other { background: #f7f7f7; color: #aaa; }
+#calendar td.today { background: var(--nav-bg); }
+#calendar .day { font-size: .9em; color: var(--muted); }
+#calendar td.today .day { font-weight: bold; color: var(--text); }
 
 #calendar ul {
     margin: 0;
@@ -145,25 +228,32 @@ aside li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
-    cursor: grab;
 }
 
-#calendar li:hover { background: #eee; }
-#calendar li.completed { color: #999; text-decoration: line-through; }
 #calendar li.overdue { font-weight: bold; }
 
-dialog {
-    width: 24em;
-    border: 1px solid #ccc;
-    padding: 1em;
+.legend {
+    margin: .5em 0 0;
+    font-size: .85em;
+    color: var(--muted);
 }
 
-#task-form label { display: block; margin-bottom: .5em; }
-#task-form input:not([type=checkbox]):not([type=number]), #task-form select, #task-form textarea { width: 100%; }
-#task-form input[type=number] { width: 4em; }
-#task-form #days-of-week label, #task-form #recurrence > label { display: inline; }
-#task-form small { display: block; }
+dialog {
+    width: 30rem;
+    padding: 1.2em 1.5em;
+    color: var(--text);
+    border: 1px solid var(--input-border);
+    border-radius: 3px;
+    box-shadow: 0 0 6px rgba(0, 0, 0, .2);
+}
 
-[data-for] { display: block; min-height: 1.3em; color: #777; font-size: .85em; }
-.error, [data-for].error { color: #d00; }
-input.invalid, textarea.invalid { border-color: #d00; }
+dialog::backdrop { background: rgba(0, 0, 0, .3); }
+
+#task-form input:not([type=checkbox]):not([type=number]), #task-form select, #task-form textarea { width: 100%; }
+#task-form input[type=number] { width: 4.5em; }
+#task-form .row { display: flex; gap: 1em; }
+#task-form .row label { flex: 1; min-width: 0; }
+#task-form #recurrence { margin-top: .4em; padding: .5em .8em; border: 1px solid var(--border); border-radius: 3px; }
+#task-form #days-of-week { margin: .5em 0; }
+#task-form .actions { display: flex; gap: .5em; margin: 1em 0 0; }
+#task-form #cancel { margin-left: auto; }
