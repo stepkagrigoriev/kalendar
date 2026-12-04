@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [master]
+  workflow_call:
 permissions:
   contents: read
 jobs:
@@ -30,12 +31,15 @@ jobs:
         run: dotnet format Kalendar.slnx --no-restore --verify-no-changes
       - name: Проверка Compose
         run: dotnet run --project tools/Kalendar.Quality --no-build --configuration Release -- compose
+      - name: Проверка манифестов
+        run: kubectl kustomize infrastructure/k8s/app > /dev/null
       - name: Сборка образов
         run: |
           docker build -f src/Kalendar.WebApi/Dockerfile .
           docker build -f src/Kalendar.Worker/Dockerfile .
           docker build -f src/Kalendar.NotificationService/Dockerfile .
           docker build -f tools/Kalendar.DatabaseSetup/Dockerfile .
+          docker build -f src/Kalendar.Frontend/Dockerfile .
       - uses: actions/upload-artifact@v4
         if: always()
         with:
