@@ -8,6 +8,7 @@ resources:
   - webapi.yaml
   - worker.yaml
   - notification-service.yaml
+  - frontend.yaml
   - ingress.yaml
 images:
   - name: kalendar-webapi
@@ -21,4 +22,7 @@ images:
     newTag: 843bec4211b491eea88173fc6ebfb6a75009f056
   - name: kalendar-database-setup
     newName: cr.yandex/crpgrun8oeoim2drleur/kalendar-database-setup
+    newTag: 843bec4211b491eea88173fc6ebfb6a75009f056
+  - name: kalendar-frontend
+    newName: cr.yandex/crpgrun8oeoim2drleur/kalendar-frontend
     newTag: 843bec4211b491eea88173fc6ebfb6a75009f056

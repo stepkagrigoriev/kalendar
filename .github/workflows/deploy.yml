@@ -1,0 +1,93 @@
+name: Деплой Kalendar
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+env:
+  REGISTRY: cr.yandex/crpgrun8oeoim2drleur
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  deploy:
+    needs: ci
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    environment: prod
+    steps:
+      - uses: actions/checkout@v4
+      - name: Установка yc
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash -s -- -i "$HOME/yc" -n
+          echo "$HOME/yc/bin" >> "$GITHUB_PATH"
+      - name: Авторизация в Yandex клауде
+        env:
+          YC_SA_JSON_CREDENTIALS: ${{ secrets.YC_SA_JSON_CREDENTIALS }}
+        run: |
+          printf '%s' "$YC_SA_JSON_CREDENTIALS" > "$RUNNER_TEMP/key.json"
+          yc config profile create deploy
+          yc config set service-account-key "$RUNNER_TEMP/key.json"
+          docker login cr.yandex --username json_key --password-stdin < "$RUNNER_TEMP/key.json"
+          yc managed-kubernetes cluster get-credentials --id "${{ secrets.YC_CLUSTER_ID }}" --external --force
+      - name: Сборка и публикация образов
+        run: |
+          for service in webapi:src/Kalendar.WebApi worker:src/Kalendar.Worker notification-service:src/Kalendar.NotificationService database-setup:tools/Kalendar.DatabaseSetup frontend:src/Kalendar.Frontend; do
+            image="$REGISTRY/kalendar-${service%%:*}:$GITHUB_SHA"
+            docker build -f "${service#*:}/Dockerfile" -t "$image" .
+            docker push "$image"
+          done
+      - name: Секреты приложения
+        env:
+          MONGO_ROOT_USERNAME: ${{ secrets.MONGO_ROOT_USERNAME }}
+          MONGO_ROOT_PASSWORD: ${{ secrets.MONGO_ROOT_PASSWORD }}
+          KALENDAR_WEBAPI_MONGO_USER: ${{ secrets.KALENDAR_WEBAPI_MONGO_USER }}
+          KALENDAR_WEBAPI_MONGO_PASSWORD: ${{ secrets.KALENDAR_WEBAPI_MONGO_PASSWORD }}
+          KALENDAR_WORKER_MONGO_USER: ${{ secrets.KALENDAR_WORKER_MONGO_USER }}
+          KALENDAR_WORKER_MONGO_PASSWORD: ${{ secrets.KALENDAR_WORKER_MONGO_PASSWORD }}
+          RabbitMq__Username: ${{ secrets.RabbitMq__Username }}
+          RabbitMq__Password: ${{ secrets.RabbitMq__Password }}
+          Jwt__SigningKey: ${{ secrets.Jwt__SigningKey }}
+          Jwt__Issuer: ${{ secrets.Jwt__Issuer }}
+          Jwt__Audience: ${{ secrets.Jwt__Audience }}
+          Jwt__AccessTokenLifetimeMinutes: ${{ secrets.Jwt__AccessTokenLifetimeMinutes }}
+          InternalApi__Key: ${{ secrets.InternalApi__Key }}
+        run: |
+          kubectl create secret generic kalendar -n kalendar \
+            --from-literal=MONGO_ROOT_USERNAME="$MONGO_ROOT_USERNAME" \
+            --from-literal=MONGO_ROOT_PASSWORD="$MONGO_ROOT_PASSWORD" \
+            --from-literal=KALENDAR_WEBAPI_MONGO_USER="$KALENDAR_WEBAPI_MONGO_USER" \
+            --from-literal=KALENDAR_WEBAPI_MONGO_PASSWORD="$KALENDAR_WEBAPI_MONGO_PASSWORD" \
+            --from-literal=KALENDAR_WORKER_MONGO_USER="$KALENDAR_WORKER_MONGO_USER" \
+            --from-literal=KALENDAR_WORKER_MONGO_PASSWORD="$KALENDAR_WORKER_MONGO_PASSWORD" \
+            --from-literal=RabbitMq__Username="$RabbitMq__Username" \
+            --from-literal=RabbitMq__Password="$RabbitMq__Password" \
+            --from-literal=Jwt__SigningKey="$Jwt__SigningKey" \
+            --from-literal=Jwt__Issuer="$Jwt__Issuer" \
+            --from-literal=Jwt__Audience="$Jwt__Audience" \
+            --from-literal=Jwt__AccessTokenLifetimeMinutes="$Jwt__AccessTokenLifetimeMinutes" \
+            --from-literal=InternalApi__Key="$InternalApi__Key" \
+            --dry-run=client -o yaml | kubectl apply -f -
+      - name: Применение манифестов
+        working-directory: infrastructure/k8s/app
+        run: |
+          for service in webapi worker notification-service database-setup frontend; do
+            kustomize edit set image "kalendar-$service=$REGISTRY/kalendar-$service:$GITHUB_SHA"
+          done
+          kubectl delete job database-setup -n kalendar --ignore-not-found
+          kubectl apply -k .
+      - name: Ожидание выкатки
+        run: |
+          kubectl wait --for=condition=complete job/database-setup -n kalendar --timeout=180s
+          for deployment in webapi worker notification-service frontend; do
+            kubectl rollout status "deploy/$deployment" -n kalendar --timeout=180s
+          done
+      - name: Smoke
+        run: |
+          curl -sf --retry 20 --retry-delay 15 --retry-all-errors https://kalendar-app.ru/health
+          status=$(curl -s -o /dev/null -w '%{http_code}' --retry 5 --retry-all-errors -X POST https://api.kalendar-app.ru/api/auth/login -H 'Content-Type: application/json' -d '{}')
+          echo "login: $status"
+          test "$status" -ge 400 && test "$status" -lt 500

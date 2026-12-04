@@ -9,7 +9,7 @@ metadata:
 spec:
   ingressClassName: nginx
   tls:
-    - hosts: [api.kalendar-app.ru]
+    - hosts: [api.kalendar-app.ru, kalendar-app.ru, www.kalendar-app.ru]
       secretName: kalendar-tls
   rules:
     - host: api.kalendar-app.ru
@@ -34,5 +34,25 @@ spec:
             backend:
               service:
                 name: notification-service
+                port:
+                  number: 80
+    - host: kalendar-app.ru
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80
+    - host: www.kalendar-app.ru
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
                 port:
                   number: 80
