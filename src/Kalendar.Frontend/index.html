@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>kalendar</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="page">
+<header>
+  <h1>kalendar</h1>
+  <span id="user" hidden><span id="username"></span> · <a href="#" id="logout">выйти</a></span>
+</header>
+<p id="toast" hidden></p>
+
+<form id="auth" novalidate hidden>
+  <h2>Вход</h2>
+  <label>Имя пользователя <input name="username" autocomplete="username"> <small data-for="username"></small></label>
+  <label>Пароль <input name="password" type="password" autocomplete="current-password"> <small data-for="password"></small></label>
+  <p class="error" data-for="body"></p>
+  <p><button value="login">Войти</button> <button value="register">Зарегистрироваться</button></p>
+</form>
+
+<main id="app" hidden>
+  <aside>
+    <h3>Списки</h3>
+    <ul id="lists"></ul>
+    <form id="list-form" novalidate>
+      <input name="id" type="hidden">
+      <input name="name" placeholder="новый список">
+      <input name="color" type="color" value="#3366cc" title="цвет списка">
+      <button>ок</button>
+      <button type="button" id="delete-list" hidden>удалить</button>
+      <small data-for="name"></small>
+      <small class="error" data-for="body"></small>
+    </form>
+    <h3>Без срока</h3>
+    <ul id="undated"></ul>
+  </aside>
+  <section>
+    <p id="month-nav">
+      <button id="prev" title="предыдущий месяц">←</button>
+      <strong id="month-title"></strong>
+      <button id="next" title="следующий месяц">→</button>
+      <button id="today">сегодня</button>
+      <span class="tabs"><button type="button" class="tab active" data-tab="calendar">Календарь</button><button type="button" class="tab" data-tab="reminders">Напоминания</button></span>
+      <span id="app-error" class="error"></span>
+      <button id="new-task">+ задача</button>
+    </p>
+    <form id="filters" novalidate>
+      <select name="status">
+        <option value="">все статусы</option>
+        <option value="open">открытые</option>
+        <option value="completed">выполненные</option>
+      </select>
+      <select name="priority">
+        <option value="">любой приоритет</option>
+        <option value="high">высокий</option>
+        <option value="medium">средний</option>
+        <option value="low">низкий</option>
+      </select>
+      <input name="tag" placeholder="тег">
+      <input name="q" type="search" placeholder="поиск по названию и описанию">
+      <label class="inline"><input name="overdue" type="checkbox"> просроченные</label>
+      <button type="reset" id="clear-filters" hidden>сбросить</button>
+    </form>
+    <table id="calendar">
+      <thead><tr><th>пн</th><th>вт</th><th>ср</th><th>чт</th><th>пт</th><th>сб</th><th>вс</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="legend"><span class="swatch priority-high"></span> высокий приоритет · <span class="swatch priority-medium"></span> средний · <b>↻</b> повторяется · <span class="reminder-at">нап. 15:00</span> напоминание · <s>выполнена</s> · <b>просрочена</b></p>
+    <div id="reminders" hidden>
+      <h3>Ближайшие</h3>
+      <ul id="upcoming"></ul>
+      <h3>Отправленные</h3>
+      <ul id="sent"></ul>
+    </div>
+  </section>
+</main>
+</div>
+
+<dialog id="task-dialog">
+  <form id="task-form" novalidate>
+    <h2 id="task-heading"></h2>
+    <label>Название <input name="title"> <small data-for="title"></small></label>
+    <label>Описание <textarea name="description" rows="3"></textarea> <small data-for="description"></small></label>
+    <div class="row">
+      <label>Приоритет
+        <select name="priority">
+          <option value="low">низкий</option>
+          <option value="medium" selected>средний</option>
+          <option value="high">высокий</option>
+        </select>
+        <small data-for="priority"></small>
+      </label>
+      <label>Список <select name="listId"></select> <small data-for="listId"></small></label>
+    </div>
+    <div class="row">
+      <label>Срок <input name="dueAt" type="datetime-local"> <small data-for="dueAt"></small></label>
+      <label>Напоминание <input name="reminderAt" type="datetime-local"> <small data-for="reminder"></small></label>
+    </div>
+    <label>Теги <input name="tags" placeholder="через запятую"> <small data-for="tags"></small></label>
+    <label class="inline"><input name="repeat" type="checkbox"> Повторять</label>
+    <div id="recurrence" hidden>
+      <label class="inline">Каждые <input name="interval" type="number" value="1">
+        <select name="frequency">
+          <option value="daily">дн.</option>
+          <option value="weekly">нед.</option>
+          <option value="monthly">мес.</option>
+        </select>
+      </label>
+      <p id="days-of-week" hidden>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="monday"> пн</label>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="tuesday"> вт</label>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="wednesday"> ср</label>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="thursday"> чт</label>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="friday"> пт</label>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="saturday"> сб</label>
+        <label class="inline"><input name="daysOfWeek" type="checkbox" value="sunday"> вс</label>
+      </p>
+      <label class="inline">До <input name="endAt" type="datetime-local"></label>
+      <small data-for="recurrence"></small>
+    </div>
+    <p class="error" data-for="body"></p>
+    <p class="actions">
+      <button>Сохранить</button>
+      <button type="button" id="toggle-status"></button>
+      <button type="button" id="delete-task">Удалить</button>
+      <button type="button" id="cancel">Отмена</button>
+    </p>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@8/dist/browser/signalr.min.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
