@@ -198,6 +198,23 @@ aside li {
 
 #new-task { margin-left: auto; }
 
+.tabs { display: inline-flex; margin-left: .5em; }
+.tabs .tab { border-radius: 0; }
+.tabs .tab:first-child { border-radius: 3px 0 0 3px; }
+.tabs .tab:last-child { border-radius: 0 3px 3px 0; }
+.tabs .tab.active { background: var(--bg); border-style: inset; }
+
+#reminders ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#reminders li { padding: .15em 0; }
+#reminders li.overdue a { font-weight: bold; }
+#upcoming:empty::before { content: 'нет запланированных напоминаний'; color: var(--muted); }
+#sent:empty::before { content: 'ещё ничего не отправлено'; color: var(--muted); }
+
 #filters {
     display: flex;
     flex-wrap: wrap;

@@ -378,23 +378,56 @@ function activeFilters() {
     return filters;
 }
 
+function reminderItem(task) {
+    const item = document.createElement('li');
+    const at = new Date(task.reminder.at);
+    const now = new Date();
+    if (!task.reminder.sentAt && at < now) item.className = 'overdue';
+    const time = document.createElement('span');
+    time.className = 'reminder-at';
+    time.textContent = at.toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const title = document.createElement('a');
+    title.href = '#';
+    title.textContent = task.title;
+    title.addEventListener('click', (event) => { event.preventDefault(); openTask(task); });
+    item.append(time, ' ', title);
+    if (task.reminder.sentAt) {
+        const sent = document.createElement('span');
+        sent.className = 'reminder-at';
+        sent.textContent = ` — отправлено ${new Date(task.reminder.sentAt).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`;
+        item.append(sent);
+    }
+    return item;
+}
+
+function renderReminders(tasks) {
+    const withReminder = tasks.filter((task) => task.reminder?.at);
+    const upcoming = withReminder.filter((task) => !task.reminder.sentAt).sort((a, b) => new Date(a.reminder.at) - new Date(b.reminder.at));
+    const sent = withReminder.filter((task) => task.reminder.sentAt).sort((a, b) => new Date(b.reminder.sentAt) - new Date(a.reminder.sentAt)).slice(0, 20);
+    $('#upcoming').replaceChildren(...upcoming.map(reminderItem));
+    $('#sent').replaceChildren(...sent.map(reminderItem));
+}
+
 async function render() {
     const { start, end } = monthRange();
     $('#month-title').textContent = month.toLocaleDateString('ru', { month: 'long', year: 'numeric' });
     $('#app-error').textContent = '';
     let tasks = [];
     let undated = [];
+    let open = [];
     const filters = activeFilters();
     try {
-        [tasks, undated, lists] = await Promise.all([
+        [tasks, undated, open, lists] = await Promise.all([
             fetchAll({ ...filters, from: start.toISOString(), to: end.toISOString(), sort: 'dueAt' }),
             fetchAll({ ...filters, dueAt: 'none', sort: 'createdAt' }),
+            fetchAll({ status: 'open', sort: 'dueAt' }),
             api('GET', '/api/lists')
         ]);
     } catch (exception) {
         $('#app-error').textContent = exception.message;
     }
     renderLists();
+    renderReminders(open);
     tasksById = new Map([...tasks, ...undated].map((task) => [task.id, task]));
     $('#undated').replaceChildren(...undated.map(taskItem));
     const byDay = new Map();
@@ -461,5 +494,12 @@ $('#filters').addEventListener('input', (event) => {
 });
 $('#filters').addEventListener('submit', (event) => event.preventDefault());
 $('#filters').addEventListener('reset', () => setTimeout(render));
+
+for (const tab of document.querySelectorAll('.tab')) tab.addEventListener('click', () => {
+    const reminders = tab.dataset.tab === 'reminders';
+    for (const other of document.querySelectorAll('.tab')) other.classList.toggle('active', other === tab);
+    $('#reminders').hidden = !reminders;
+    $('#calendar').hidden = $('#filters').hidden = $('.legend').hidden = reminders;
+});
 if (localStorage.getItem('token')) showApp().catch(showAuth);
 else showAuth();

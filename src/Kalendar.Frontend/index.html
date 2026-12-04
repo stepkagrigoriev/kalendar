@@ -43,6 +43,7 @@
       <strong id="month-title"></strong>
       <button id="next" title="следующий месяц">→</button>
       <button id="today">сегодня</button>
+      <span class="tabs"><button type="button" class="tab active" data-tab="calendar">Календарь</button><button type="button" class="tab" data-tab="reminders">Напоминания</button></span>
       <span id="app-error" class="error"></span>
       <button id="new-task">+ задача</button>
     </p>
@@ -68,6 +69,12 @@
       <tbody></tbody>
     </table>
     <p class="legend"><span class="swatch priority-high"></span> высокий приоритет · <span class="swatch priority-medium"></span> средний · <b>↻</b> повторяется · <span class="reminder-at">нап. 15:00</span> напоминание · <s>выполнена</s> · <b>просрочена</b></p>
+    <div id="reminders" hidden>
+      <h3>Ближайшие</h3>
+      <ul id="upcoming"></ul>
+      <h3>Отправленные</h3>
+      <ul id="sent"></ul>
+    </div>
   </section>
 </main>
 </div>
