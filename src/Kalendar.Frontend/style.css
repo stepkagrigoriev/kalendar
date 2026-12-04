@@ -169,7 +169,12 @@ aside li {
 }
 
 #undated:empty::before { content: 'перетащите задачу сюда, чтобы снять срок'; color: var(--muted); white-space: normal; }
-#undated li, #calendar li { padding: 0 .2em; border-radius: 2px; cursor: grab; }
+#undated li, #calendar li { padding: 0 .2em; border-left: 3px solid transparent; border-radius: 2px; cursor: grab; }
+#undated li.priority-high, #calendar li.priority-high { border-left-color: #c00; }
+#undated li.priority-medium, #calendar li.priority-medium { border-left-color: #e6a700; }
+.legend .swatch.priority-high { background: #c00; border-color: #c00; }
+.legend .swatch.priority-medium { background: #e6a700; border-color: #e6a700; }
+.reminder-at { color: var(--muted); font-size: .85em; }
 #undated li:hover, #calendar li:hover { background: var(--backdrop); }
 #undated li.completed, #calendar li.completed { color: #999; text-decoration: line-through; }
 #undated.drop, #calendar td.drop { outline: 2px solid var(--text); outline-offset: -2px; }

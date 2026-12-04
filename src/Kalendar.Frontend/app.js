@@ -148,10 +148,14 @@ function taskItem(task) {
     item.draggable = true;
     item.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', task.id));
     item.addEventListener('click', () => openTask(task));
-    item.className = task.status === 'completed' ? 'completed' : task.dueAt && new Date(task.dueAt) < new Date() ? 'overdue' : '';
-    const marker = task.priority === 'high' ? '! ' : task.priority === 'medium' ? '· ' : '';
-    const flags = (task.recurrence ? ' ~' : '') + (task.reminder?.at ? ' ⏰' : '');
-    item.textContent = marker + task.title + flags;
+    item.className = `priority-${task.priority} ${task.status === 'completed' ? 'completed' : task.dueAt && new Date(task.dueAt) < new Date() ? 'overdue' : ''}`;
+    item.textContent = task.title + (task.recurrence ? ' ↻' : '');
+    if (task.reminder?.at) {
+        const reminder = document.createElement('span');
+        reminder.className = 'reminder-at';
+        reminder.textContent = ` нап. ${new Date(task.reminder.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })}`;
+        item.append(reminder);
+    }
     item.title = task.dueAt ? new Date(task.dueAt).toLocaleString() : '';
     return item;
 }
