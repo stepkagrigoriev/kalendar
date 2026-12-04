@@ -198,6 +198,18 @@ aside li {
 
 #new-task { margin-left: auto; }
 
+#filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5em;
+    margin: 0 0 1em;
+}
+
+#filters input[name=q] { flex: 1; min-width: 12em; }
+#filters label { margin: 0; }
+#filters button { padding: .3em .8em; }
+
 #calendar {
     width: 100%;
     table-layout: fixed;

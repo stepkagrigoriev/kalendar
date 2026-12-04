@@ -364,13 +364,27 @@ function dropZone(element, day) {
     });
 }
 
+function activeFilters() {
+    const form = $('#filters');
+    const filters = selectedList ? { listId: selectedList } : {};
+    if (form.status.value) filters.status = form.status.value;
+    if (form.priority.value) filters.priority = form.priority.value;
+    const tag = form.tag.value.trim();
+    if (tag) filters.tag = tag.slice(0, 50);
+    const q = form.q.value.trim();
+    if (q) filters.q = q.slice(0, 100);
+    if (form.overdue.checked) filters.overdue = 'true';
+    $('#clear-filters').hidden = Object.keys(filters).length === (selectedList ? 1 : 0);
+    return filters;
+}
+
 async function render() {
     const { start, end } = monthRange();
     $('#month-title').textContent = month.toLocaleDateString('ru', { month: 'long', year: 'numeric' });
     $('#app-error').textContent = '';
     let tasks = [];
     let undated = [];
-    const filters = selectedList ? { listId: selectedList } : {};
+    const filters = activeFilters();
     try {
         [tasks, undated, lists] = await Promise.all([
             fetchAll({ ...filters, from: start.toISOString(), to: end.toISOString(), sort: 'dueAt' }),
@@ -439,5 +453,13 @@ $('#logout').addEventListener('click', (event) => {
 liveValidation($('#auth'));
 liveValidation($('#list-form'));
 liveValidation($('#task-form'));
+
+let filterTimer;
+$('#filters').addEventListener('input', (event) => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(render, event.target.type === 'search' || event.target.name === 'tag' ? 300 : 0);
+});
+$('#filters').addEventListener('submit', (event) => event.preventDefault());
+$('#filters').addEventListener('reset', () => setTimeout(render));
 if (localStorage.getItem('token')) showApp().catch(showAuth);
 else showAuth();

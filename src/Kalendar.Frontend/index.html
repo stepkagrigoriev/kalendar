@@ -46,6 +46,23 @@
       <span id="app-error" class="error"></span>
       <button id="new-task">+ задача</button>
     </p>
+    <form id="filters" novalidate>
+      <select name="status">
+        <option value="">все статусы</option>
+        <option value="open">открытые</option>
+        <option value="completed">выполненные</option>
+      </select>
+      <select name="priority">
+        <option value="">любой приоритет</option>
+        <option value="high">высокий</option>
+        <option value="medium">средний</option>
+        <option value="low">низкий</option>
+      </select>
+      <input name="tag" placeholder="тег">
+      <input name="q" type="search" placeholder="поиск по названию и описанию">
+      <label class="inline"><input name="overdue" type="checkbox"> просроченные</label>
+      <button type="reset" id="clear-filters" hidden>сбросить</button>
+    </form>
     <table id="calendar">
       <thead><tr><th>пн</th><th>вт</th><th>ср</th><th>чт</th><th>пт</th><th>сб</th><th>вс</th></tr></thead>
       <tbody></tbody>
