@@ -30,6 +30,7 @@ function showAuth() {
     $('#auth').hidden = false;
     $('#app').hidden = true;
     $('#user').hidden = true;
+    disconnectHub();
 }
 
 const rules = {
@@ -119,6 +120,41 @@ async function showApp() {
     $('#auth').hidden = true;
     $('#app').hidden = false;
     await render();
+    connectHub();
+}
+
+let hub = null;
+let toastTimer;
+
+function showToast(title, text) {
+    const toast = $('#toast');
+    toast.replaceChildren(Object.assign(document.createElement('b'), { textContent: title }), ` — ${text}`);
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 6000);
+}
+
+async function connectHub() {
+    if (hub || typeof signalR === 'undefined') return;
+    hub = new signalR.HubConnectionBuilder()
+        .withUrl('/hubs/notifications', { accessTokenFactory: () => localStorage.getItem('token') ?? '' })
+        .withAutomaticReconnect()
+        .build();
+    hub.on('notification', (message) => {
+        showToast(message.title, message.text);
+        render();
+    });
+    try {
+        await hub.start();
+    } catch (exception) {
+        $('#app-error').textContent = `Уведомления недоступны: ${exception.message}`;
+        hub = null;
+    }
+}
+
+function disconnectHub() {
+    hub?.stop();
+    hub = null;
 }
 
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
