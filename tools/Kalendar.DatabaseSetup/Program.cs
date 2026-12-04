@@ -33,7 +33,7 @@ public static class DatabaseSetup
 
         foreach (var (role, prefix, collections) in new[]
         {
-            ("kalendarWebApi", "KALENDAR_WEBAPI_MONGO", new[] { "users", "tasks", "taskLists" }),
+            ("kalendarWebApi", "KALENDAR_WEBAPI_MONGO", new[] { "users", "tasks", "taskLists", "calendarShares" }),
             ("kalendarWorker", "KALENDAR_WORKER_MONGO", new[] { "backgroundJobs" })
         })
         {
@@ -48,11 +48,10 @@ public static class DatabaseSetup
                 { "actions", new BsonArray { "listCollections" } }
             });
             var roles = await database.RunCommandAsync<BsonDocument>(new BsonDocument("rolesInfo", role), cancellationToken: timeout.Token);
-            if (roles["roles"].AsBsonArray.Count == 0)
-                await database.RunCommandAsync<BsonDocument>(new BsonDocument
-                {
-                    { "createRole", role }, { "privileges", privileges }, { "roles", new BsonArray() }
-                }, cancellationToken: timeout.Token);
+            await database.RunCommandAsync<BsonDocument>(new BsonDocument
+            {
+                { roles["roles"].AsBsonArray.Count == 0 ? "createRole" : "updateRole", role }, { "privileges", privileges }, { "roles", new BsonArray() }
+            }, cancellationToken: timeout.Token);
 
             var username = Required($"{prefix}_USER");
             var userPassword = Required($"{prefix}_PASSWORD");

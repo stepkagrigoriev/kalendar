@@ -8,7 +8,7 @@ namespace Kalendar.WebApi;
 static class MongoInfrastructure
 {
     static readonly TimeSpan OperationTimeout = TimeSpan.FromSeconds(5);
-    static readonly string[] Collections = ["users", "tasks", "taskLists"];
+    static readonly string[] Collections = ["users", "tasks", "taskLists", "calendarShares"];
 
     public static IServiceCollection AddMongoDatabase(this IServiceCollection services, IConfiguration configuration)
     {
@@ -84,6 +84,12 @@ static class MongoInfrastructure
                 "recurrenceKey_unique",
                 unique: true,
                 partialFilter: new BsonDocument("recurrenceKey", new BsonDocument("$type", "string")))
+        ], cancellationToken);
+
+        await database.GetCollection<BsonDocument>("calendarShares").Indexes.CreateManyAsync(
+        [
+            Index(new BsonDocument("userId", 1), "userId_unique", unique: true),
+            Index(new BsonDocument("token", 1), "token_unique", unique: true)
         ], cancellationToken);
     }
 

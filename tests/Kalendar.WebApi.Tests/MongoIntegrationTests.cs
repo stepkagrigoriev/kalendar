@@ -251,9 +251,10 @@ public sealed class MongoIntegrationTests : IAsyncLifetime
 
         var database = Database();
         var collections = await (await database.ListCollectionNamesAsync()).ToListAsync();
-        Assert.Equal(["taskLists", "tasks", "users"], collections.Order());
+        Assert.Equal(["calendarShares", "taskLists", "tasks", "users"], collections.Order());
         await AssertIndexes(database.GetCollection<BsonDocument>("users"), "_id_", "normalizedUsername_unique");
         await AssertIndexes(database.GetCollection<BsonDocument>("taskLists"), "_id_", "userId_name_unique");
+        await AssertIndexes(database.GetCollection<BsonDocument>("calendarShares"), "_id_", "token_unique", "userId_unique");
         await AssertIndexes(
             database.GetCollection<BsonDocument>("tasks"),
             "_id_", "recurrenceKey_unique", "userId_dueAt", "userId_listId_dueAt", "userId_status_dueAt", "userId_tags");
