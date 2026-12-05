@@ -21,6 +21,7 @@ public sealed class TaskDocument
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";
     public DateTime? DueAt { get; set; }
+    public DateTime? StartAt { get; set; }
     public string Priority { get; set; } = "medium";
     public string Status { get; set; } = "open";
     public string[] Tags { get; set; } = [];
@@ -39,6 +40,7 @@ public sealed class TaskDocument
         listId = ListId?.ToString(),
         Title,
         Description,
+        StartAt,
         DueAt,
         Priority,
         Status,

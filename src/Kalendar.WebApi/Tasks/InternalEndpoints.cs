@@ -81,6 +81,7 @@ static class InternalEndpoints
             Tags = original.Tags,
             Priority = original.Priority,
             DueAt = dueAt,
+            StartAt = original.StartAt is { } start ? dueAt - (original.DueAt.Value - start) : null,
             Recurrence = original.Recurrence,
             RecurrenceKey = request.IdempotencyKey,
             CreatedAt = now,
