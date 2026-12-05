@@ -1,8 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using MongoDB.Bson;
 using MongoDB.Driver;
 using Testcontainers.MongoDb;
@@ -220,7 +221,9 @@ public sealed class MongoIntegrationTests : IAsyncLifetime
             .UseSetting("RabbitMq:Password", "rabbit-test-password")
             .UseSetting("Mongo:Database", DatabaseName)
             .UseSetting("InternalApi:Key", "test-internal-key-with-at-least-32-bytes")
-            .UseSetting("WebApi:BaseUrl", "http://127.0.0.1:1"));
+            .UseSetting("WebApi:BaseUrl", "http://127.0.0.1:1")
+            .ConfigureTestServices(services => services.Remove(services.Single(service =>
+                service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(Scheduler)))));
 
     IMongoDatabase Database() => new MongoClient(ApplicationConnectionString()).GetDatabase(DatabaseName);
 
