@@ -73,7 +73,7 @@
       <thead><tr><th>пн</th><th>вт</th><th>ср</th><th>чт</th><th>пт</th><th>сб</th><th>вс</th></tr></thead>
       <tbody></tbody>
     </table>
-    <p class="legend"><span class="swatch priority-high"></span> высокий приоритет · <span class="swatch priority-medium"></span> средний · <b>↻</b> повторяется · <span class="reminder-at">нап. 15:00</span> напоминание · <s>выполнена</s> · <b>просрочена</b></p>
+    <p class="legend"><span class="swatch priority-high"></span> высокий приоритет · <span class="swatch priority-medium"></span> средний · <b>↻</b> повторяется · <span class="reminder-at">нап. 15:00</span> напоминание · <s>выполнена</s> · <b>просрочена</b> · <span class="span-sample">несколько дней</span> — тяните за край</p>
     <div id="reminders" hidden>
       <h3>Ближайшие</h3>
       <ul id="upcoming"></ul>
@@ -101,9 +101,10 @@
       <label>Список <select name="listId"></select> <small data-for="listId"></small></label>
     </div>
     <div class="row">
+      <label>Начало <input name="startAt" type="datetime-local"> <small data-for="startAt"></small></label>
       <label>Срок <input name="dueAt" type="datetime-local"> <small data-for="dueAt"></small></label>
-      <label>Напоминание <input name="reminderAt" type="datetime-local"> <small data-for="reminder"></small></label>
     </div>
+    <label>Напоминание <input name="reminderAt" type="datetime-local"> <small data-for="reminder"></small></label>
     <label>Теги <input name="tags" placeholder="через запятую"> <small data-for="tags"></small></label>
     <label class="inline"><input name="repeat" type="checkbox"> Повторять</label>
     <div id="recurrence" hidden>

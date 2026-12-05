@@ -74,6 +74,7 @@ static class ShareEndpoints
         id = task.Id.ToString(),
         listId = task.ListId?.ToString(),
         task.Title,
+        task.StartAt,
         task.DueAt,
         task.Priority,
         task.Status,

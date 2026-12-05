@@ -99,7 +99,11 @@ static class TaskEndpoints
                 case "title": updates.Add(update.Set(x => x.Title, task.Title)); break;
                 case "description": updates.Add(update.Set(x => x.Description, task.Description)); break;
                 case "priority": updates.Add(update.Set(x => x.Priority, task.Priority)); break;
-                case "dueAt": updates.Add(update.Set(x => x.DueAt, task.DueAt)); break;
+                case "dueAt":
+                    updates.Add(update.Set(x => x.DueAt, task.DueAt));
+                    if (task.DueAt is null && !body.TryGetProperty("startAt", out _)) updates.Add(update.Set(x => x.StartAt, null));
+                    break;
+                case "startAt": updates.Add(update.Set(x => x.StartAt, task.StartAt)); break;
                 case "listId": updates.Add(update.Set(x => x.ListId, task.ListId)); break;
                 case "tags": updates.Add(update.Set(x => x.Tags, task.Tags)); break;
                 case "recurrence": updates.Add(update.Set(x => x.Recurrence, task.Recurrence)); break;

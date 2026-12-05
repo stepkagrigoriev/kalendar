@@ -26,7 +26,11 @@ static class TaskInput
                     case "title": task.Title = field.Value.GetString()?.Trim() ?? ""; break;
                     case "description": task.Description = field.Value.GetString() ?? ""; break;
                     case "priority": task.Priority = field.Value.GetString(); break;
-                    case "dueAt": task.DueAt = Date(field.Value); break;
+                    case "dueAt":
+                        task.DueAt = Date(field.Value);
+                        if (task.DueAt is null && !input.TryGetProperty("startAt", out _)) task.StartAt = null;
+                        break;
+                    case "startAt": task.StartAt = Date(field.Value); break;
                     case "listId":
                         task.ListId = field.Value.ValueKind == JsonValueKind.Null ? null : ObjectId.Parse(field.Value.GetString());
                         break;
@@ -74,6 +78,8 @@ static class TaskInput
         if (task.Title.Length is < 1 or > 200) errors["title"] = ["Название должно содержать от 1 до 200 символов."];
         if (task.Description.Length > 5000) errors["description"] = ["Описание не должно превышать 5000 символов."];
         if (task.Priority is not ("low" or "medium" or "high")) errors["priority"] = ["Неизвестный приоритет."];
+        if (task.StartAt is { } start && (task.DueAt is null || start > task.DueAt))
+            errors["startAt"] = ["Начало допустимо только при заданном сроке и не позже него."];
         if (task.Recurrence is { } rule &&
             (task.DueAt is null || rule.Frequency is not ("daily" or "weekly" or "monthly") ||
              rule.Interval is < 1 or > 365 || rule.EndAt < task.DueAt ||
