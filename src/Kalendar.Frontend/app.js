@@ -60,6 +60,7 @@ const hints = {
     description: 'До 5000 символов',
     tags: 'До 20 тегов по 50 символов, через запятую',
     reminder: 'Сработает, пока задача открыта',
+    startAt: 'Для задачи на несколько дней, только вместе со сроком',
     recurrence: 'Нужен срок, интервал от 1 до 365, для недель - хотя бы один день'
 };
 
@@ -75,7 +76,8 @@ function validate(form) {
     for (const element of form.querySelectorAll('[data-for]')) {
         const field = element.dataset.for;
         const input = form.elements[field];
-        const message = field === 'recurrence' ? recurrenceRule(form) : rules[field] && input ? rules[field](input.value) : '';
+        const message = field === 'recurrence' ? recurrenceRule(form) : field === 'startAt' ? startRule(form)
+            : rules[field] && input ? rules[field](input.value) : '';
         hint(form, field, message);
         if (message) valid = false;
     }
@@ -89,6 +91,13 @@ function recurrenceRule(form) {
     if (!Number.isInteger(interval) || interval < 1 || interval > 365) return 'Интервал — целое число от 1 до 365.';
     if (form.frequency.value === 'weekly' && !form.querySelector('[name=daysOfWeek]:checked')) return 'Выберите хотя бы один день недели.';
     if (form.endAt.value && new Date(form.endAt.value) < new Date(form.dueAt.value)) return 'Окончание не раньше срока задачи.';
+    return '';
+}
+
+function startRule(form) {
+    if (!form.startAt.value) return '';
+    if (!form.dueAt.value) return 'Начало задаётся только вместе со сроком.';
+    if (new Date(form.startAt.value) > new Date(form.dueAt.value)) return 'Начало не позже срока.';
     return '';
 }
 
@@ -108,6 +117,7 @@ function liveValidation(form) {
         const field = event.target.name;
         if (rules[field]) hint(form, field, rules[field](event.target.value));
         if (form.repeat) hint(form, 'recurrence', recurrenceRule(form));
+        if (form.startAt) hint(form, 'startAt', startRule(form));
         hint(form, 'body', '');
     });
     resetHints(form);
@@ -181,24 +191,93 @@ async function fetchAll(params) {
 
 const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 
-function taskItem(task) {
+function taskItem(task, part) {
     const item = document.createElement('li');
     item.dataset.id = task.id;
     if (!shareToken) {
         item.draggable = true;
-        item.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', task.id));
-        item.addEventListener('click', () => openTask(task));
+        item.addEventListener('dragstart', (event) => {
+            if (resizing) {
+                event.preventDefault();
+                return;
+            }
+            dragFromDay = item.closest('td')?.dataset.day ?? null;
+            event.dataTransfer.setData('text/plain', task.id);
+        });
+        item.addEventListener('click', () => {
+            if (performance.now() - resizedAt > 250) openTask(task);
+        });
     }
     item.className = `priority-${task.priority} ${task.status === 'completed' ? 'completed' : task.dueAt && new Date(task.dueAt) < new Date() ? 'overdue' : ''}`;
-    item.textContent = task.title + (task.recurrence ? ' ↻' : '');
-    if (task.reminder?.at) {
+    if (part && !(part.first && part.last)) item.classList.add('span', ...(part.first ? ['span-first'] : []), ...(part.last ? ['span-last'] : []));
+    const showTitle = !part || part.first || part.rowStart;
+    item.textContent = showTitle ? task.title + (task.recurrence ? ' ↻' : '') : '\u00a0';
+    if (showTitle && task.reminder?.at) {
         const reminder = document.createElement('span');
         reminder.className = 'reminder-at';
         reminder.textContent = ` нап. ${new Date(task.reminder.at).toLocaleTimeString('ru', { hour: '2-digit', minute: '2-digit' })}`;
         item.append(reminder);
     }
-    item.title = task.dueAt ? new Date(task.dueAt).toLocaleString() : '';
+    item.title = task.dueAt ? (task.startAt ? `${new Date(task.startAt).toLocaleString()} — ` : '') + new Date(task.dueAt).toLocaleString() : '';
+    if (part && !shareToken) {
+        if (part.first) item.append(resizeHandle(task, 'start'));
+        if (part.last) item.append(resizeHandle(task, 'end'));
+    }
     return item;
+}
+
+let dragFromDay = null;
+let resizing = null;
+let resizedAt = 0;
+
+function resizeHandle(task, edge) {
+    const handle = document.createElement('span');
+    handle.className = `handle handle-${edge}`;
+    handle.addEventListener('pointerdown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        resizing = { task, edge, target: null };
+        document.body.classList.add('resizing');
+    });
+    return handle;
+}
+
+document.addEventListener('pointermove', (event) => {
+    if (!resizing) return;
+    const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest('#calendar td') ?? null;
+    if (cell === resizing.target) return;
+    resizing.target?.classList.remove('drop');
+    resizing.target = cell;
+    cell?.classList.add('drop');
+});
+
+document.addEventListener('pointerup', () => {
+    if (!resizing) return;
+    const { task, edge, target } = resizing;
+    resizing = null;
+    resizedAt = performance.now();
+    document.body.classList.remove('resizing');
+    target?.classList.remove('drop');
+    if (target) resizeTask(task, edge, new Date(target.dataset.day));
+});
+
+async function resizeTask(task, edge, day) {
+    let start = new Date(task.startAt ?? task.dueAt);
+    let due = new Date(task.dueAt);
+    const moved = edge === 'start' ? start : due;
+    if (dayKey(moved) === dayKey(day)) return;
+    moved.setFullYear(day.getFullYear(), day.getMonth(), day.getDate());
+    if (start > due) [start, due] = [due, start];
+    await saveDates(task.id, { startAt: dayKey(start) === dayKey(due) ? null : start.toISOString(), dueAt: due.toISOString() });
+}
+
+async function saveDates(id, changes) {
+    try {
+        await api('PATCH', `/api/tasks/${id}`, changes);
+    } catch (exception) {
+        $('#app-error').textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
+    }
+    await render();
 }
 
 let tasksById = new Map();
@@ -279,6 +358,7 @@ function snapshot(task) {
         title: task.title,
         description: task.description,
         priority: task.priority,
+        startAt: toIso(task.startAt),
         dueAt: toIso(task.dueAt),
         listId: task.listId ?? null,
         tags: task.tags,
@@ -297,6 +377,7 @@ function readForm(form) {
         title: form.title.value.trim(),
         description: form.description.value,
         priority: form.priority.value,
+        startAt: toIso(form.startAt.value),
         dueAt: toIso(form.dueAt.value),
         listId: form.listId.value || null,
         tags: form.tags.value.split(',').map((tag) => tag.trim()).filter(Boolean),
@@ -325,6 +406,7 @@ function openTask(task) {
         form.title.value = task.title;
         form.description.value = task.description;
         form.priority.value = task.priority;
+        form.startAt.value = toLocalInput(task.startAt);
         form.dueAt.value = toLocalInput(task.dueAt);
         form.listId.value = task.listId ?? '';
         form.tags.value = task.tags.join(', ');
@@ -373,24 +455,24 @@ $('#delete-task').addEventListener('click', () => submitTask(() => api('DELETE',
 $('#cancel').addEventListener('click', () => $('#task-dialog').close());
 $('#new-task').addEventListener('click', () => openTask(null));
 
+const shiftDays = (iso, days) => {
+    const date = new Date(iso);
+    date.setDate(date.getDate() + days);
+    return date.toISOString();
+};
+
 async function moveTask(id, day) {
     const task = tasksById.get(id);
     if (!task) return;
-    let dueAt = null;
-    if (day) {
-        dueAt = new Date(day);
-        if (task.dueAt) {
-            const previous = new Date(task.dueAt);
-            dueAt.setHours(previous.getHours(), previous.getMinutes(), previous.getSeconds(), 0);
-        } else dueAt.setHours(9, 0, 0, 0);
-        dueAt = dueAt.toISOString();
+    if (!day) return saveDates(id, { dueAt: null });
+    if (task.dueAt && dragFromDay) {
+        const shift = Math.round((day - new Date(dragFromDay)) / 86400000);
+        if (shift === 0) return;
+        return saveDates(id, { dueAt: shiftDays(task.dueAt, shift), ...(task.startAt ? { startAt: shiftDays(task.startAt, shift) } : {}) });
     }
-    try {
-        await api('PATCH', `/api/tasks/${id}`, { dueAt });
-    } catch (exception) {
-        $('#app-error').textContent = Object.values(exception.errors).flat().join(' ') || exception.message;
-    }
-    await render();
+    const dueAt = new Date(day);
+    dueAt.setHours(9, 0, 0, 0);
+    await saveDates(id, { dueAt: dueAt.toISOString() });
 }
 
 function dropZone(element, day) {
@@ -478,10 +560,17 @@ async function render() {
     tasksById = new Map([...tasks, ...undated].map((task) => [task.id, task]));
     $('#undated').replaceChildren(...undated.map(taskItem));
     const byDay = new Map();
-    for (const task of tasks) {
-        const key = dayKey(new Date(task.dueAt));
-        if (!byDay.has(key)) byDay.set(key, []);
-        byDay.get(key).push(task);
+    const ordered = [...tasks].sort((a, b) => new Date(a.startAt ?? a.dueAt) - new Date(b.startAt ?? b.dueAt));
+    for (const task of ordered) {
+        const first = new Date(task.startAt ?? task.dueAt);
+        const last = new Date(task.dueAt);
+        const day = new Date(Math.max(first, start));
+        day.setHours(0, 0, 0, 0);
+        for (; day <= last && day < end; day.setDate(day.getDate() + 1)) {
+            const key = dayKey(day);
+            if (!byDay.has(key)) byDay.set(key, []);
+            byDay.get(key).push({ task, first: key === dayKey(first), last: key === dayKey(last), rowStart: day.getDay() === 1 });
+        }
     }
     const body = $('#calendar tbody');
     body.replaceChildren();
@@ -489,6 +578,7 @@ async function render() {
     for (let day = new Date(start); day < end; day.setDate(day.getDate() + 1)) {
         if (day.getDay() === 1) body.appendChild(document.createElement('tr'));
         const cell = document.createElement('td');
+        cell.dataset.day = new Date(day).toISOString();
         if (!shareToken) dropZone(cell, new Date(day));
         if (day.getMonth() !== month.getMonth()) cell.className = 'other';
         if (dayKey(day) === today) cell.classList.add('today');
@@ -496,7 +586,7 @@ async function render() {
         number.className = 'day';
         number.textContent = day.getDate();
         const list = document.createElement('ul');
-        for (const task of byDay.get(dayKey(day)) || []) list.appendChild(taskItem(task));
+        for (const part of byDay.get(dayKey(day)) || []) list.appendChild(taskItem(part.task, part));
         cell.append(number, list);
         body.lastChild.appendChild(cell);
     }
