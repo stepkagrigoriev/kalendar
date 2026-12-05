@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Kalendar.WebApi;
 using Kalendar.WebApi.Auth;
+using Kalendar.WebApi.Sharing;
 using Kalendar.WebApi.Tasks;
 using Microsoft.OpenApi;
 using MongoDB.Bson.Serialization.Conventions;
@@ -78,6 +79,7 @@ app.UseRateLimiter();
 app.MapGet("/health", () => TypedResults.Ok());
 app.MapAuthEndpoints();
 app.MapTaskEndpoints();
+app.MapShareEndpoints();
 app.MapInternalEndpoints();
 
 app.Run();
