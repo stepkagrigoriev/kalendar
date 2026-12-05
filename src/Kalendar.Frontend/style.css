@@ -20,6 +20,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html {
     font: 14px/160% Lato, sans-serif;
     color: var(--text);
@@ -302,3 +304,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .3); }
 #task-form #days-of-week { margin: .5em 0; }
 #task-form .actions { display: flex; gap: .5em; margin: 1em 0 0; }
 #task-form #cancel { margin-left: auto; }
+
+#share-url { width: 100%; }
+.read-only #list-form,
+.read-only #undated-block,
+.read-only #new-task,
+.read-only .tabs,
+.read-only #filters label,
+.read-only #filters input[name=q] { display: none; }
+.read-only #calendar li { cursor: default; }

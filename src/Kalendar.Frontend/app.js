@@ -158,6 +158,9 @@ function disconnectHub() {
 }
 
 let month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+const shareToken = location.hash.startsWith('#share=') ? decodeURIComponent(location.hash.slice('#share='.length)) : null;
+const tasksPath = shareToken ? `/api/shared/${encodeURIComponent(shareToken)}/tasks` : '/api/tasks';
+const listsPath = shareToken ? `/api/shared/${encodeURIComponent(shareToken)}/lists` : '/api/lists';
 
 function monthRange() {
     const start = new Date(month);
@@ -170,7 +173,7 @@ function monthRange() {
 async function fetchAll(params) {
     const items = [];
     for (let offset = 0; ; offset += 100) {
-        const page = await api('GET', `/api/tasks?${new URLSearchParams({ ...params, limit: 100, offset })}`);
+        const page = await api('GET', `${tasksPath}?${new URLSearchParams({ ...params, limit: 100, offset })}`);
         items.push(...page.items);
         if (items.length >= page.total || page.items.length === 0) return items;
     }
@@ -181,9 +184,11 @@ const dayKey = (date) => `${date.getFullYear()}-${date.getMonth()}-${date.getDat
 function taskItem(task) {
     const item = document.createElement('li');
     item.dataset.id = task.id;
-    item.draggable = true;
-    item.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', task.id));
-    item.addEventListener('click', () => openTask(task));
+    if (!shareToken) {
+        item.draggable = true;
+        item.addEventListener('dragstart', (event) => event.dataTransfer.setData('text/plain', task.id));
+        item.addEventListener('click', () => openTask(task));
+    }
     item.className = `priority-${task.priority} ${task.status === 'completed' ? 'completed' : task.dueAt && new Date(task.dueAt) < new Date() ? 'overdue' : ''}`;
     item.textContent = task.title + (task.recurrence ? ' ↻' : '');
     if (task.reminder?.at) {
@@ -229,7 +234,8 @@ function renderLists() {
         edit.href = '#';
         edit.textContent = '✎';
         edit.addEventListener('click', (event) => { event.preventDefault(); editList(list); });
-        item.append(swatch, ' ', name, ' ', edit);
+        item.append(swatch, ' ', name);
+        if (!shareToken) item.append(' ', edit);
         return item;
     });
     $('#lists').replaceChildren(...items);
@@ -455,11 +461,16 @@ async function render() {
     try {
         [tasks, undated, open, lists] = await Promise.all([
             fetchAll({ ...filters, from: start.toISOString(), to: end.toISOString(), sort: 'dueAt' }),
-            fetchAll({ ...filters, dueAt: 'none', sort: 'createdAt' }),
-            fetchAll({ status: 'open', sort: 'dueAt' }),
-            api('GET', '/api/lists')
+            shareToken ? [] : fetchAll({ ...filters, dueAt: 'none', sort: 'createdAt' }),
+            shareToken ? [] : fetchAll({ status: 'open', sort: 'dueAt' }),
+            api('GET', listsPath)
         ]);
     } catch (exception) {
+        if (shareToken && exception.status === 404) {
+            $('#share-error').hidden = false;
+            $('#app').hidden = true;
+            return;
+        }
         $('#app-error').textContent = exception.message;
     }
     renderLists();
@@ -478,7 +489,7 @@ async function render() {
     for (let day = new Date(start); day < end; day.setDate(day.getDate() + 1)) {
         if (day.getDay() === 1) body.appendChild(document.createElement('tr'));
         const cell = document.createElement('td');
-        dropZone(cell, new Date(day));
+        if (!shareToken) dropZone(cell, new Date(day));
         if (day.getMonth() !== month.getMonth()) cell.className = 'other';
         if (dayKey(day) === today) cell.classList.add('today');
         const number = document.createElement('div');
@@ -537,5 +548,54 @@ for (const tab of document.querySelectorAll('.tab')) tab.addEventListener('click
     $('#reminders').hidden = !reminders;
     $('#calendar').hidden = $('#filters').hidden = $('.legend').hidden = reminders;
 });
-if (localStorage.getItem('token')) showApp().catch(showAuth);
+
+function showShareUrl(token) {
+    $('#share-url').value = token ? `${location.origin}/#share=${token}` : '';
+    $('#share-create').hidden = Boolean(token);
+    $('#share-copy').hidden = $('#share-revoke').hidden = !token;
+    $('#share-dialog-error').textContent = '';
+}
+
+async function shareAction(action) {
+    try {
+        await action();
+    } catch (exception) {
+        $('#share-dialog-error').textContent = exception.message;
+    }
+}
+
+$('#share').addEventListener('click', (event) => {
+    event.preventDefault();
+    showShareUrl(null);
+    $('#share-dialog').showModal();
+    shareAction(async () => {
+        try {
+            showShareUrl((await api('GET', '/api/share')).token);
+        } catch (exception) {
+            if (exception.status !== 404) throw exception;
+        }
+    });
+});
+$('#share-create').addEventListener('click', () => shareAction(async () => showShareUrl((await api('POST', '/api/share')).token)));
+$('#share-revoke').addEventListener('click', () => shareAction(async () => {
+    await api('DELETE', '/api/share');
+    showShareUrl(null);
+}));
+$('#share-copy').addEventListener('click', () => shareAction(async () => {
+    await navigator.clipboard.writeText($('#share-url').value);
+    $('#share-copy').textContent = 'Скопировано';
+    setTimeout(() => { $('#share-copy').textContent = 'Скопировать'; }, 1500);
+}));
+
+function showSharedCalendar() {
+    document.body.classList.add('read-only');
+    $('#viewer').hidden = false;
+    $('#app').hidden = false;
+    render();
+}
+
+window.addEventListener('hashchange', () => location.reload());
+
+if (shareToken) showSharedCalendar();
+else if (localStorage.getItem('token')) showApp().catch(showAuth);
 else showAuth();
