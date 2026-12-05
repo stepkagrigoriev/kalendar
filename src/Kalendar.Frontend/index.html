@@ -10,9 +10,11 @@
 <div class="page">
 <header>
   <h1>kalendar</h1>
-  <span id="user" hidden><span id="username"></span> · <a href="#" id="logout">выйти</a></span>
+  <span id="user" hidden><span id="username"></span> · <a href="#" id="share">поделиться</a> · <a href="#" id="logout">выйти</a></span>
+  <span id="viewer" hidden>общий календарь, только просмотр</span>
 </header>
 <p id="toast" hidden></p>
+<p id="share-error" class="error" hidden>Ссылка недействительна или отозвана.</p>
 
 <form id="auth" novalidate hidden>
   <h2>Вход</h2>
@@ -35,8 +37,10 @@
       <small data-for="name"></small>
       <small class="error" data-for="body"></small>
     </form>
-    <h3>Без срока</h3>
-    <ul id="undated"></ul>
+    <div id="undated-block">
+      <h3>Без срока</h3>
+      <ul id="undated"></ul>
+    </div>
   </aside>
   <section>
     <p id="month-nav">
@@ -128,6 +132,21 @@
       <button type="button" id="toggle-status"></button>
       <button type="button" id="delete-task">Удалить</button>
       <button type="button" id="cancel">Отмена</button>
+    </p>
+  </form>
+</dialog>
+
+<dialog id="share-dialog">
+  <form method="dialog">
+    <h2>Поделиться календарём</h2>
+    <p>По ссылке календарь виден без входа, только для чтения. Описания задач и напоминания не показываются.</p>
+    <input id="share-url" readonly placeholder="ссылки пока нет">
+    <p class="error" id="share-dialog-error"></p>
+    <p class="actions">
+      <button type="button" id="share-create">Создать ссылку</button>
+      <button type="button" id="share-copy" hidden>Скопировать</button>
+      <button type="button" id="share-revoke" hidden>Отозвать</button>
+      <button id="share-close">Закрыть</button>
     </p>
   </form>
 </dialog>
