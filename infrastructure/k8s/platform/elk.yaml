@@ -121,9 +121,9 @@ data:
       - type: filestream
         id: kalendar
         paths:
-          - /var/log/containers/*_kalendar_webapi-*.log
-          - /var/log/containers/*_kalendar_worker-*.log
-          - /var/log/containers/*_kalendar_notification-service-*.log
+          - /var/log/pods/kalendar_webapi-*/webapi/*.log
+          - /var/log/pods/kalendar_worker-*/worker/*.log
+          - /var/log/pods/kalendar_notification-service-*/notification-service/*.log
         parsers:
           - container:
               stream: all
@@ -167,9 +167,6 @@ spec:
           volumeMounts:
             - name: config
               mountPath: /etc/filebeat
-            - name: containers
-              mountPath: /var/log/containers
-              readOnly: true
             - name: pods
               mountPath: /var/log/pods
               readOnly: true
@@ -179,9 +176,6 @@ spec:
         - name: config
           configMap:
             name: filebeat
-        - name: containers
-          hostPath:
-            path: /var/log/containers
         - name: pods
           hostPath:
             path: /var/log/pods
