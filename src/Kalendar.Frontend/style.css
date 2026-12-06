@@ -20,6 +20,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html {
     font: 14px/160% Lato, sans-serif;
     color: var(--text);
@@ -270,6 +272,7 @@ aside li {
 }
 
 #calendar li {
+    position: relative;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -302,3 +305,22 @@ dialog::backdrop { background: rgba(0, 0, 0, .3); }
 #task-form #days-of-week { margin: .5em 0; }
 #task-form .actions { display: flex; gap: .5em; margin: 1em 0 0; }
 #task-form #cancel { margin-left: auto; }
+
+#share-url { width: 100%; }
+.read-only #list-form,
+.read-only #undated-block,
+.read-only #new-task,
+.read-only .tabs,
+.read-only #filters label,
+.read-only #filters input[name=q] { display: none; }
+.read-only #calendar li { cursor: default; }
+
+#calendar li.span, .span-sample { background: #e8eefc; }
+#calendar li.span:not(.span-first) { margin-left: -.4em; border-left-color: transparent; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+#calendar li.span:not(.span-last) { margin-right: -.4em; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.span-sample { padding: 0 .3em; border-radius: 2px; }
+.handle { position: absolute; top: 0; bottom: 0; width: 6px; cursor: ew-resize; }
+.handle-start { left: 0; }
+.handle-end { right: 0; }
+#calendar li:hover .handle { background: rgba(0, 0, 0, .15); }
+body.resizing, body.resizing * { cursor: ew-resize !important; user-select: none; }

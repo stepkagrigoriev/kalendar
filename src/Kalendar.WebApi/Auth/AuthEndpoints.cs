@@ -38,6 +38,15 @@ static class AuthEndpoints
                     QueueLimit = 0,
                     AutoReplenishment = true
                 }));
+            options.AddPolicy("shared", context => RateLimitPartition.GetFixedWindowLimiter(
+                context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 60,
+                    Window = TimeSpan.FromMinutes(1),
+                    QueueLimit = 0,
+                    AutoReplenishment = true
+                }));
         });
     }
 

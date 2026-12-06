@@ -59,7 +59,7 @@ static class TaskEndpoints
 
     static ObjectId UserId(ClaimsPrincipal principal) => ObjectId.Parse(principal.FindFirstValue("sub"));
     internal static IMongoCollection<TaskDocument> Tasks(IMongoDatabase db) => db.GetCollection<TaskDocument>("tasks");
-    static IMongoCollection<TaskListDocument> Lists(IMongoDatabase db) => db.GetCollection<TaskListDocument>("taskLists");
+    internal static IMongoCollection<TaskListDocument> Lists(IMongoDatabase db) => db.GetCollection<TaskListDocument>("taskLists");
     static object ListResponse(TaskListDocument list) => new { id = list.Id.ToString(), list.Name, list.Color, list.CreatedAt, list.UpdatedAt };
 
     static async Task<IResult> CreateAsync(JsonElement body, ClaimsPrincipal principal, IMongoDatabase db, TimeProvider clock, TaskEvents events, CancellationToken ct)
@@ -99,7 +99,11 @@ static class TaskEndpoints
                 case "title": updates.Add(update.Set(x => x.Title, task.Title)); break;
                 case "description": updates.Add(update.Set(x => x.Description, task.Description)); break;
                 case "priority": updates.Add(update.Set(x => x.Priority, task.Priority)); break;
-                case "dueAt": updates.Add(update.Set(x => x.DueAt, task.DueAt)); break;
+                case "dueAt":
+                    updates.Add(update.Set(x => x.DueAt, task.DueAt));
+                    if (task.DueAt is null && !body.TryGetProperty("startAt", out _)) updates.Add(update.Set(x => x.StartAt, null));
+                    break;
+                case "startAt": updates.Add(update.Set(x => x.StartAt, task.StartAt)); break;
                 case "listId": updates.Add(update.Set(x => x.ListId, task.ListId)); break;
                 case "tags": updates.Add(update.Set(x => x.Tags, task.Tags)); break;
                 case "recurrence": updates.Add(update.Set(x => x.Recurrence, task.Recurrence)); break;
@@ -180,11 +184,15 @@ static class TaskEndpoints
         }
     }
 
-    static async Task<IResult> QueryAsync(HttpRequest request, ClaimsPrincipal principal, IMongoDatabase db, TimeProvider clock, CancellationToken ct)
+    static Task<IResult> QueryAsync(HttpRequest request, ClaimsPrincipal principal, IMongoDatabase db, TimeProvider clock, CancellationToken ct) =>
+        QueryTasksAsync(request, UserId(principal), db, clock, task => task.Response(), ct);
+
+    internal static async Task<IResult> QueryTasksAsync(HttpRequest request, ObjectId userId, IMongoDatabase db, TimeProvider clock,
+        Func<TaskDocument, object> response, CancellationToken ct)
     {
         try
         {
-            var query = TaskQuery.Parse(request.Query, UserId(principal), clock.GetUtcNow().UtcDateTime);
+            var query = TaskQuery.Parse(request.Query, userId, clock.GetUtcNow().UtcDateTime);
             var collection = Tasks(db);
             var total = await collection.CountDocumentsAsync(query.Filter, cancellationToken: ct);
             var pipeline = collection.Aggregate().Match(query.Filter);
@@ -195,7 +203,7 @@ static class TaskEndpoints
                 .Skip(query.Offset).Limit(query.Limit);
             if (query.Sort == "priority") pipeline = pipeline.Project<TaskDocument>(new BsonDocument("priorityWeight", 0));
             var items = await pipeline.ToListAsync(ct);
-            return Results.Ok(new { items = items.Select(x => x.Response()), total });
+            return Results.Ok(new { items = items.Select(response), total });
         }
         catch (FormatException)
         {
